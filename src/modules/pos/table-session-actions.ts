@@ -225,6 +225,32 @@ export async function submitTableOrderFromMenuAction(
         throw new Error("Table introuvable.");
       }
 
+      const [activeSession, seatedReservation] = await Promise.all([
+        tx.tableSession.findFirst({
+          where: { tableId, status: "ACTIVE" },
+          select: { id: true },
+        }),
+        tx.reservation.findFirst({
+          where: {
+            restaurantId,
+            status: "SEATED",
+            OR: [{ tableId }, { assignedTables: { some: { tableId } } }],
+          },
+          select: { id: true },
+        }),
+      ]);
+
+      const isTableSeated =
+        table.liveStatus === "OCCUPIED" ||
+        Boolean(activeSession) ||
+        Boolean(seatedReservation);
+
+      if (!isTableSeated) {
+        throw new Error(
+          "Votre table n'est pas encore marquée comme « à table » par le restaurateur."
+        );
+      }
+
       let order = await tx.tableOrder.findFirst({
         where: {
           restaurantId,
@@ -241,6 +267,7 @@ export async function submitTableOrderFromMenuAction(
             restaurantId,
             diningTableId: tableId,
             orderType: "DINE_IN",
+            source: "QR_GUEST",
             status: "SUBMITTED",
             note: note?.trim() || null,
             submittedAt: new Date(),

@@ -983,6 +983,26 @@ export async function registerOrderPayment(
         },
       });
 
+      if (isFullyPaid) {
+        const now = new Date();
+        if (order.diningTableId) {
+          await tx.tableSession.updateMany({
+            where: { tableId: order.diningTableId, status: "ACTIVE" },
+            data: { status: "COMPLETED", endedAt: now },
+          });
+          await tx.diningTable.update({
+            where: { id: order.diningTableId },
+            data: { liveStatus: "FREE" },
+          });
+        }
+        if (order.reservationId && order.reservation?.status === "SEATED") {
+          await tx.reservation.update({
+            where: { id: order.reservationId },
+            data: { status: "COMPLETED", completedAt: now },
+          });
+        }
+      }
+
       await emitRealtimeEvent(
         order.restaurantId,
         "ORDER_PAID",

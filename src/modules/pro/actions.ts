@@ -28,7 +28,10 @@ export async function updateReservationStatus(
 
   const reservation = await prisma.reservation.findUnique({
     where: { id: reservationId },
-    include: { restaurant: true },
+    include: {
+      restaurant: true,
+      assignedTables: { select: { tableId: true } },
+    },
   });
 
   if (!reservation) return { success: false, error: "Réservation introuvable" };
@@ -80,6 +83,44 @@ export async function updateReservationStatus(
       where: { id: reservationId },
       data: dataToUpdate,
     });
+
+    const tableIds = reservation.tableId
+      ? [reservation.tableId]
+      : reservation.assignedTables.map((a) => a.tableId);
+
+    if (newStatus === "SEATED" && tableIds.length > 0) {
+      await tx.diningTable.updateMany({
+        where: { id: { in: tableIds } },
+        data: { liveStatus: "OCCUPIED" },
+      });
+      await tx.tableSession.updateMany({
+        where: { tableId: tableIds[0], status: "ACTIVE" },
+        data: { status: "COMPLETED", endedAt: now },
+      });
+      await tx.tableSession.create({
+        data: {
+          restaurantId: reservation.restaurantId,
+          tableId: tableIds[0],
+          customerId: reservation.userId ?? null,
+          status: "ACTIVE",
+        },
+      });
+    } else if (
+      (newStatus === "COMPLETED" ||
+        newStatus === "NO_SHOW" ||
+        newStatus === "CANCELLED_BY_CUSTOMER" ||
+        newStatus === "CANCELLED_BY_RESTAURANT") &&
+      tableIds.length > 0
+    ) {
+      await tx.diningTable.updateMany({
+        where: { id: { in: tableIds } },
+        data: { liveStatus: "FREE" },
+      });
+      await tx.tableSession.updateMany({
+        where: { tableId: { in: tableIds }, status: "ACTIVE" },
+        data: { status: "COMPLETED", endedAt: now },
+      });
+    }
 
     // Score de fiabilité (+5 si honoré pour la 1ère fois, -25 si no-show, -10 si annul. <2h)
     if (isNowHonored && !wasHonored && reservation.guestPhone) {

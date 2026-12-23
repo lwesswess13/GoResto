@@ -525,6 +525,20 @@ export async function transitionReservationStatus(
             where: { id: { in: tableIds } },
             data: { liveStatus: "OCCUPIED" },
           });
+
+          await tx.tableSession.updateMany({
+            where: { tableId: tableIds[0], status: "ACTIVE" },
+            data: { status: "COMPLETED", endedAt: now },
+          });
+
+          await tx.tableSession.create({
+            data: {
+              restaurantId: existing.restaurantId,
+              tableId: tableIds[0],
+              customerId: existing.userId ?? null,
+              status: "ACTIVE",
+            },
+          });
         }
 
         // Ouverture automatique d'un ticket POS lié si inexistant
@@ -579,6 +593,10 @@ export async function transitionReservationStatus(
             where: { id: { in: tableIds } },
             data: { liveStatus: "FREE" },
           });
+          await tx.tableSession.updateMany({
+            where: { tableId: { in: tableIds }, status: "ACTIVE" },
+            data: { status: "COMPLETED", endedAt: now },
+          });
         }
 
         await awardGoPointsForCompletedBookingTx(tx, {
@@ -593,6 +611,10 @@ export async function transitionReservationStatus(
           await tx.diningTable.updateMany({
             where: { id: { in: tableIds } },
             data: { liveStatus: "FREE" },
+          });
+          await tx.tableSession.updateMany({
+            where: { tableId: { in: tableIds }, status: "ACTIVE" },
+            data: { status: "COMPLETED", endedAt: now },
           });
         }
         if (existing.guestPhone) {
@@ -615,6 +637,10 @@ export async function transitionReservationStatus(
           await tx.diningTable.updateMany({
             where: { id: { in: tableIds } },
             data: { liveStatus: "FREE" },
+          });
+          await tx.tableSession.updateMany({
+            where: { tableId: { in: tableIds }, status: "ACTIVE" },
+            data: { status: "COMPLETED", endedAt: now },
           });
         }
         if (

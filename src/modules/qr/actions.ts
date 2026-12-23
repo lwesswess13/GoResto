@@ -146,6 +146,31 @@ export async function submitQrOrder(
         ) {
           throw new Error("RESERVATION_NOT_SEATED");
         }
+      } else {
+        const [activeSession, seatedReservation] = await Promise.all([
+          tx.tableSession.findFirst({
+            where: { tableId: table.id, status: "ACTIVE" },
+            select: { id: true },
+          }),
+          tx.reservation.findFirst({
+            where: {
+              restaurantId: table.restaurantId,
+              status: "SEATED",
+              OR: [
+                { tableId: table.id },
+                { assignedTables: { some: { tableId: table.id } } },
+              ],
+            },
+            select: { id: true },
+          }),
+        ]);
+        const isTableSeated =
+          table.liveStatus === "OCCUPIED" ||
+          Boolean(activeSession) ||
+          Boolean(seatedReservation);
+        if (!isTableSeated) {
+          throw new Error("RESERVATION_NOT_SEATED");
+        }
       }
 
       if (table.activeSessionPin && table.activeSessionPin !== input.sessionPin) {

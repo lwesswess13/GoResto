@@ -16,40 +16,86 @@ interface TableMenuPageProps {
 export default async function TableMenuPage({ params }: TableMenuPageProps) {
   const { restaurantId, tableId } = await params;
 
-  const [restaurant, table, categories] = await Promise.all([
-    prisma.restaurant.findUnique({
-      where: { id: restaurantId },
-      select: { id: true, name: true },
-    }),
-    prisma.diningTable.findUnique({
-      where: { id: tableId },
-      select: { id: true, name: true, restaurantId: true },
-    }),
-    prisma.menuCategory.findMany({
-      where: { restaurantId },
-      orderBy: { sortOrder: "asc" },
-      include: {
-        items: {
-          orderBy: { nameFr: "asc" },
-          include: {
-            variants: { where: { isAvailable: true } },
-            modifierGroups: {
-              include: {
-                modifierGroup: {
-                  include: {
-                    options: { where: { isAvailable: true } },
+  const [restaurant, table, activeSession, seatedReservation, categories] =
+    await Promise.all([
+      prisma.restaurant.findUnique({
+        where: { id: restaurantId },
+        select: { id: true, name: true },
+      }),
+      prisma.diningTable.findUnique({
+        where: { id: tableId },
+        select: {
+          id: true,
+          name: true,
+          restaurantId: true,
+          liveStatus: true,
+        },
+      }),
+      prisma.tableSession.findFirst({
+        where: { tableId, status: "ACTIVE" },
+        select: { id: true },
+      }),
+      prisma.reservation.findFirst({
+        where: {
+          restaurantId,
+          status: "SEATED",
+          OR: [
+            { tableId },
+            { assignedTables: { some: { tableId } } },
+          ],
+        },
+        select: { id: true },
+      }),
+      prisma.menuCategory.findMany({
+        where: { restaurantId },
+        orderBy: { sortOrder: "asc" },
+        include: {
+          items: {
+            orderBy: { nameFr: "asc" },
+            include: {
+              variants: { where: { isAvailable: true } },
+              modifierGroups: {
+                include: {
+                  modifierGroup: {
+                    include: {
+                      options: { where: { isAvailable: true } },
+                    },
                   },
                 },
               },
             },
           },
         },
-      },
-    }),
-  ]);
+      }),
+    ]);
 
   if (!restaurant || !table || table.restaurantId !== restaurant.id) {
     notFound();
+  }
+
+  const isTableSeated =
+    table.liveStatus === "OCCUPIED" ||
+    Boolean(activeSession) ||
+    Boolean(seatedReservation);
+
+  if (!isTableSeated) {
+    return (
+      <main className="min-h-screen bg-[#FAF8F5] flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-3xl border border-amber-500/30 bg-white p-8 text-center shadow-sm space-y-4">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/10 text-[#D94E28] font-bold text-xl">
+            ⏳
+          </div>
+          <h1 className="text-xl font-extrabold text-[#1C1917]">
+            Table non encore installée
+          </h1>
+          <p className="text-sm text-[#57534E] leading-relaxed">
+            La commande sur la carte de <strong>{restaurant.name}</strong> (
+            {table.name}) sera débloquée dès que le restaurateur vous aura mis
+            comme <strong>« à table »</strong>.
+          </p>
+        </div>
+      </main>
+    );
   }
 
   const categoryDTOs: PosCategoryDTO[] = categories.map((cat) => ({

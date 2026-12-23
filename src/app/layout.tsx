@@ -6,6 +6,7 @@ import { Footer } from "@/components/shared/Footer";
 import { AppShellChrome } from "@/components/shared/AppShellChrome";
 import { AuthProvider } from "@/components/shared/AuthProvider";
 import { PwaRegister } from "@/components/shared/PwaRegister";
+import { TableAutoRedirect } from "@/components/shared/TableAutoRedirect";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -42,6 +43,7 @@ export default function RootLayout({
       <body className="font-sans antialiased">
         <AuthProvider>
           <PwaRegister />
+          <TableAutoRedirect />
           <AppShellChrome header={<Header />} footer={<Footer />}>
             {children}
           </AppShellChrome>

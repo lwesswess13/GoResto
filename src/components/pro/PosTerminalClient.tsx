@@ -751,20 +751,9 @@ export function PosTerminalClient({
                             type="button"
                             disabled={isPending}
                             onClick={() => {
-                              if (requirePaymentType) {
-                                setPendingPaymentOrder({
-                                  order: ord,
-                                  mode: "PAY",
-                                });
-                                return;
-                              }
-                              startTransition(async () => {
-                                await registerOrderPayment(
-                                  ord.id,
-                                  ord.totalAmountDZD,
-                                  "CASH"
-                                );
-                                router.refresh();
+                              setPendingPaymentOrder({
+                                order: ord,
+                                mode: "PAY",
                               });
                             }}
                             className="flex-1 py-1.5 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold flex items-center justify-center gap-1"
@@ -1380,11 +1369,17 @@ export function PosTerminalClient({
                   "Commande mise à jour.",
               });
             } else {
-              await registerOrderPayment(
+              const payRes = await registerOrderPayment(
                 target.order.id,
                 target.order.totalAmountDZD,
                 method
               );
+              setFeedback({
+                type: payRes.success ? "success" : "error",
+                text:
+                  (payRes.success ? payRes.message : payRes.error) ??
+                  "Encaissement enregistré.",
+              });
             }
             router.refresh();
           });

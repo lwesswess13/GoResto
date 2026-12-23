@@ -35,7 +35,47 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       },
     });
 
-    return NextResponse.json({ activeSession });
+    if (activeSession) {
+      return NextResponse.json({ activeSession });
+    }
+
+    // Fallback : vérifier si le client a une réservation au statut SEATED avec une table assignée
+    const seatedReservation = await prisma.reservation.findFirst({
+      where: {
+        userId: customerId,
+        status: "SEATED",
+      },
+      orderBy: { seatedAt: "desc" },
+      select: {
+        id: true,
+        restaurantId: true,
+        tableId: true,
+        seatedAt: true,
+        assignedTables: {
+          take: 1,
+          select: { tableId: true },
+        },
+      },
+    });
+
+    const resolvedTableId =
+      seatedReservation?.tableId ??
+      seatedReservation?.assignedTables[0]?.tableId ??
+      null;
+
+    if (seatedReservation && resolvedTableId) {
+      return NextResponse.json({
+        activeSession: {
+          id: seatedReservation.id,
+          restaurantId: seatedReservation.restaurantId,
+          tableId: resolvedTableId,
+          status: "ACTIVE",
+          startedAt: seatedReservation.seatedAt ?? new Date(),
+        },
+      });
+    }
+
+    return NextResponse.json({ activeSession: null });
   } catch {
     return NextResponse.json({ activeSession: null }, { status: 200 });
   }
