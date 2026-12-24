@@ -1,0 +1,136 @@
+name: AI Bug-Fix Agent (Human-in-the-Loop)
+
+on:
+  repository_dispatch:
+    types: [ai_bug_fix]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  autofix:
+    runs-on: ubuntu-latest
+    env:
+      BUG_ID: ${{ github.event.client_payload.bugId }}
+      BUG_TITLE: ${{ github.event.client_payload.title }}
+      BUG_DESCRIPTION: ${{ github.event.client_payload.description }}
+      BUG_PAGE_URL: ${{ github.event.client_payload.pageUrl }}
+      BUG_CONSOLE_ERRORS: ${{ toJson(github.event.client_payload.consoleErrors) }}
+      BRANCH_NAME: fix/bug-${{ github.event.client_payload.bugId }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install pnpm & dependencies
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile || npm ci
+
+      - name: Create isolated fix branch
+        run: |
+          git config user.name "goresto-autofix-bot"
+          git config user.email "autofix-bot@goresto.dz"
+          git checkout -b "$BRANCH_NAME"
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      - name: Run AI Autofix Agent
+        id: agent
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          npx tsx scripts/ai-autofix-agent.ts
+
+      - name: Quality Gate (Typecheck + Build)
+        id: verify
+        continue-on-error: true
+        run: |
+          npx tsc --noEmit
+          npm run build
+
+      - name: Notify GoResto on Build Failure
+        if: steps.verify.outcome != 'success'
+        env:
+          GORESTO_WEBHOOK_URL: ${{ secrets.GORESTO_WEBHOOK_URL }}
+          AUTOFIX_WEBHOOK_SECRET: ${{ secrets.AUTOFIX_WEBHOOK_SECRET }}
+        run: |
+          node -e '
+            const crypto = require("crypto");
+            const payload = JSON.stringify({
+              bugId: process.env.BUG_ID,
+              status: "FAILED",
+              branchName: process.env.BRANCH_NAME,
+              aiSummary: "Le garde-fou TypeScript / Next.js build a échoué. Aucune PR créée."
+            });
+            const sig = "sha256=" + crypto.createHmac("sha256", process.env.AUTOFIX_WEBHOOK_SECRET).update(payload).digest("hex");
+            fetch(process.env.GORESTO_WEBHOOK_URL, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-autofix-signature": sig },
+              body: payload
+            }).then(r => { if (!r.ok) process.exit(1); });
+          '
+
+      - name: Fail job if build failed
+        if: steps.verify.outcome != 'success'
+        run: exit 1
+
+      - name: Commit, Push & Create Pull Request
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "No changes produced by agent."
+            exit 1
+          fi
+          git add -A
+          git commit -m "fix(ai): resolve bug #${BUG_ID} - ${BUG_TITLE}"
+          git push -u origin "$BRANCH_NAME"
+          PR_URL=$(gh pr create \
+            --base main \
+            --head "$BRANCH_NAME" \
+            --title "fix(ai): ${BUG_TITLE} (#${BUG_ID})" \
+            --body "Fix généré automatiquement pour le Bug #${BUG_ID}.\n\n**Page**: ${BUG_PAGE_URL}\n\n$(cat /tmp/ai-summary.txt 2>/dev/null || true)")
+          PR_NUMBER=$(echo "$PR_URL" | grep -oE '[0-9]+$')
+          echo "pr_url=$PR_URL" >> "$GITHUB_OUTPUT"
+          echo "pr_number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
+
+      - name: Callback GoResto Webhook (PR_READY)
+        env:
+          GORESTO_WEBHOOK_URL: ${{ secrets.GORESTO_WEBHOOK_URL }}
+          AUTOFIX_WEBHOOK_SECRET: ${{ secrets.AUTOFIX_WEBHOOK_SECRET }}
+          PR_URL: ${{ steps.pr.outputs.pr_url }}
+          PR_NUMBER: ${{ steps.pr.outputs.pr_number }}
+        run: |
+          git diff origin/main..HEAD > /tmp/ai-patch.diff
+          node -e '
+            const fs = require("fs");
+            const crypto = require("crypto");
+            const aiSummary = fs.existsSync("/tmp/ai-summary.txt") ? fs.readFileSync("/tmp/ai-summary.txt", "utf8") : "Correctif proposé par l\x27agent IA.";
+            const aiPatchDiff = fs.existsSync("/tmp/ai-patch.diff") ? fs.readFileSync("/tmp/ai-patch.diff", "utf8").slice(0, 90000) : "";
+            const payload = JSON.stringify({
+              bugId: process.env.BUG_ID,
+              status: "PR_READY",
+              prNumber: Number(process.env.PR_NUMBER),
+              prUrl: process.env.PR_URL,
+              branchName: process.env.BRANCH_NAME,
+              aiSummary,
+              aiPatchDiff
+            });
+            const sig = "sha256=" + crypto.createHmac("sha256", process.env.AUTOFIX_WEBHOOK_SECRET).update(payload).digest("hex");
+            fetch(process.env.GORESTO_WEBHOOK_URL, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-autofix-signature": sig },
+              body: payload
+            }).then(r => { if (!r.ok) process.exit(1); });
+          '

@@ -1,0 +1,1386 @@
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ----------------------------------------------------
+// ENUMS
+// ----------------------------------------------------
+
+enum UserRole {
+  CUSTOMER
+  RESTAURATEUR_OWNER
+  RESTAURATEUR_STAFF
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING_VERIFICATION
+}
+
+enum RestaurantStatus {
+  DRAFT
+  PENDING_REVIEW
+  ACTIVE
+  SUSPENDED
+}
+
+enum MemberRole {
+  OWNER
+  MANAGER
+  SERVER
+  WAITER
+  KITCHEN
+  CASHIER
+  STAFF
+}
+
+enum PrepStation {
+  HOT_KITCHEN
+  COLD_KITCHEN
+  BAR
+  PASTRY
+  GRILL
+}
+
+enum TableLiveStatus {
+  FREE
+  OCCUPIED
+  RESERVED
+  DIRTY_CLEANING
+}
+
+enum TableSessionStatus {
+  ACTIVE
+  COMPLETED
+}
+
+enum OrderType {
+  DINE_IN
+  TAKEAWAY
+  DELIVERY
+}
+
+enum PhotoType {
+  COVER
+  GALLERY
+  MENU
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  SEATED
+  COMPLETED
+  CANCELLED_BY_GUEST
+  CANCELLED_BY_CUSTOMER
+  CANCELLED_BY_RESTAURANT
+  NO_SHOW
+  REJECTED
+}
+
+enum ReservationType {
+  ONLINE
+  WALK_IN
+  PHONE
+}
+
+enum ReviewStatus {
+  PENDING_MODERATION
+  PUBLISHED
+  FLAGGED
+  REJECTED
+  ARCHIVED
+}
+
+enum TableOrderStatus {
+  DRAFT
+  SUBMITTED
+  OPEN
+  IN_PREPARATION
+  READY
+  READY_FOR_PICKUP
+  SERVED
+  COMPLETED
+  BILL_PRINTED
+  BILLED
+  PAID
+  REFUNDED
+  CANCELLED
+}
+
+enum OrderItemStatus {
+  QUEUED
+  COOKING
+  READY
+  SERVED
+}
+
+enum PaymentMethod {
+  CASH
+  CIB
+  EDAHABIA
+  EDAHABIA_CIB
+  GOPOINTS
+  QR_CODE
+  LOYALTY_POINTS
+  OTHER
+}
+
+enum OrderSource {
+  POS_WAITER
+  QR_GUEST
+}
+
+enum PaymentStatus {
+  COMPLETED
+  REFUNDED
+}
+
+enum DiscountType {
+  PERCENT
+  FIXED_DZD
+}
+
+enum LoyaltyTier {
+  BRONZE
+  ARGENT
+  OR
+}
+
+enum WaitlistStatus {
+  WAITING
+  NOTIFIED
+  SEATED
+  CANCELLED
+  NO_SHOW
+}
+
+enum ReportReporterType {
+  CUSTOMER
+  RESTAURATEUR
+}
+
+enum ReportCategory {
+  RESERVATION_ISSUE
+  BILLING_DISPUTE
+  ABUSE_OR_FAKE_REVIEW
+  HYGIENE_OR_QUALITY
+  TECHNICAL_BUG
+  SUSPENSION_APPEAL
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  DISMISSED
+}
+
+enum PromoScope {
+  ALL_MENU
+  FOOD_ONLY
+  SELECTED_ITEMS
+}
+
+enum PointTransactionType {
+  EARNED
+  REDEEMED
+  EXPIRED
+  ADJUSTMENT
+}
+
+enum ReservationSource {
+  WEB
+  EMBED
+  KIOSK
+  WALK_IN
+}
+
+// ----------------------------------------------------
+// 1. ORGANISATIONS, UTILISATEURS & PERMISSIONS
+// ----------------------------------------------------
+
+model Organization {
+  id          String       @id @default(uuid())
+  name        String
+  slug        String       @unique
+  plan        String       @default("PRO")
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  restaurants Restaurant[]
+
+  @@map("organizations")
+}
+
+model User {
+  id                  String              @id @default(uuid())
+  name                String?
+  email               String?             @unique
+  phone               String?             @unique
+  emailVerified       DateTime?
+  image               String?
+  passwordHash        String?
+  role                UserRole            @default(CUSTOMER)
+  status              AccountStatus       @default(ACTIVE)
+  globalPoints        Int                 @default(0)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  memberships         RestaurantMember[]
+  reservations        Reservation[]
+  reviews             Review[]
+  closedCashRegisters DailyCashRegister[]
+  loyaltyPass         LoyaltyPass?
+  reports             Report[]
+  passport            UserPassport?
+  curatedLists        CuratedList[]
+  guestProfile        GuestProfile?
+  pointTransactions   PointTransaction[]
+  bugReports          BugReport[]
+
+  @@map("users")
+}
+
+// ----------------------------------------------------
+// 2. GÉOGRAPHIE ALGÉRIE
+// ----------------------------------------------------
+
+model Wilaya {
+  code      String    @id
+  nameFr    String
+  nameAr    String
+  communes  Commune[]
+
+  @@map("wilayas")
+}
+
+model Commune {
+  id          Int          @id @default(autoincrement())
+  wilayaCode  String
+  nameFr      String
+  nameAr      String
+  postCode    String?
+  wilaya      Wilaya       @relation(fields: [wilayaCode], references: [code], onDelete: Restrict)
+  restaurants Restaurant[]
+
+  @@map("communes")
+}
+
+// ----------------------------------------------------
+// 3. RESTAURANT, RÉPUTATION HYBRIDE & RÉGLAGES PRO
+// ----------------------------------------------------
+
+model Restaurant {
+  id                       String              @id @default(uuid())
+  organizationId           String?
+  name                     String
+  slug                     String              @unique
+  descriptionFr            String              @db.Text
+  descriptionAr            String?             @db.Text
+  address                  String
+  communeId                Int
+  latitude                 Float?
+  longitude                Float?
+  phone                    String
+  email                    String?
+  priceRange               Int                 @default(2)
+  status                   RestaurantStatus    @default(PENDING_REVIEW)
+  defaultCapacity          Int                 @default(40)
+  minNoticeMinutes         Int                 @default(30)
+  avgMealMinutes           Int                 @default(90)
+  isAutoConfirm            Boolean             @default(true)
+  neighborhood             String?
+  requireBillAmountOnExit  Boolean             @default(false)
+  requirePaymentType       Boolean             @default(false)
+  kdsWarnMinutes           Int                 @default(10)
+  kdsUrgentMinutes         Int                 @default(18)
+  isOnboarded              Boolean             @default(false)
+
+  // Mode Iftar / Ramadan
+  iftarModeEnabled         Boolean             @default(false)
+  iftarMenuDescription     String?             @db.Text
+  iftarMenuPriceDZD        Int?
+  iftarOffsetMinutes       Int                 @default(3)
+
+  // Borne de commande (kiosque) & liste d'attente
+  kioskEnabled             Boolean             @default(false)
+  kioskToken               String?             @unique
+  waitlistEnabled          Boolean             @default(true)
+
+  // Click & Collect (À emporter)
+  hasClickAndCollect        Boolean             @default(false)
+  isTakeawayPaused          Boolean             @default(false)
+  defaultPrepTimeMinutes    Int                 @default(20)
+  requirePickupConfirmation Boolean             @default(false)
+
+  // Lutte contre le No-Show & Surréservation Sécurisée (Smart Overbooking)
+  smartOverbookingEnabled      Boolean           @default(false)
+  smartOverbookingMaxPercent   Int               @default(10)
+  manualConfirmRuleEnabled     Boolean           @default(false)
+  manualConfirmScoreThreshold  Int               @default(60)
+  manualConfirmCoversThreshold Int               @default(6)
+
+  // Programme de points universel GoPoints
+  acceptsGoPoints              Boolean           @default(true)
+
+  // KYB & Conformité légale
+  ownerFullName            String?
+  ownerNationalIdNumber    String?
+  ownerPhone               String?
+  legalBusinessName        String?
+  tradeRegisterNumber      String?
+  taxIdentificationNumber  String?
+  idCardDocumentUrl        String?
+  tradeRegisterDocumentUrl String?
+  rejectionReason          String?
+
+  // Système d'avis hybride (Certifié GoResto + Google Maps)
+  googlePlaceId            String?
+  googleRating             Float?
+  googleReviewsCount       Int?
+  averageRating            Float               @default(0)
+  reviewsCount             Int                 @default(0)
+
+  createdAt                DateTime            @default(now())
+  updatedAt                DateTime            @updatedAt
+
+  organization             Organization?       @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  commune                  Commune             @relation(fields: [communeId], references: [id], onDelete: Restrict)
+  members                  RestaurantMember[]
+  hours                    RestaurantHour[]
+  closures                 RestaurantClosure[]
+  photos                   RestaurantPhoto[]
+  menuCategories           MenuCategory[]
+  modifierGroups           ModifierGroup[]
+  ingredients              Ingredient[]
+  stockMovements           StockMovement[]
+  stockWastes              StockWaste[]
+  diningAreas              DiningArea[]
+  tables                   DiningTable[]
+  tableSessions            TableSession[]
+  reservations             Reservation[]
+  reviews                  Review[]
+  tableOrders              TableOrder[]
+  dailyCashRegisters       DailyCashRegister[]
+  loyaltyHistory           LoyaltyHistory[]
+  customers                Customer[]
+  promotions               Promotion[]
+  realtimeEvents           RealtimeEvent[]
+  waitlistEntries          WaitlistEntry[]
+  reports                  Report[]
+  curatedListItems         CuratedListItem[]
+  secretTableDrops         SecretTableDrop[]
+  promoSlots               PromoSlot[]
+  pointTransactions        PointTransaction[]
+  serviceSlotRules         ServiceSlotRule[]
+
+  @@index([organizationId])
+  @@index([communeId])
+  @@index([status])
+  @@index([status, averageRating])
+  @@map("restaurants")
+}
+
+model RestaurantMember {
+  id                 String     @id @default(uuid())
+  restaurantId       String
+  userId             String
+  role               MemberRole @default(STAFF)
+  pinCode            String?
+  canViewFinances    Boolean    @default(false)
+  canManageMenu      Boolean    @default(false)
+  canManagePhotos    Boolean    @default(false)
+  canManageTables    Boolean    @default(false)
+  canManageStaff     Boolean    @default(false)
+  canOperatePOS      Boolean    @default(true)
+  canOperateKDS      Boolean    @default(true)
+  canProcessRefunds  Boolean    @default(false)
+  canManageInventory Boolean    @default(false)
+  createdAt          DateTime   @default(now())
+
+  restaurant         Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  user               User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, userId])
+  @@index([restaurantId])
+  @@index([userId])
+  @@map("restaurant_members")
+}
+
+model RestaurantHour {
+  id           String     @id @default(uuid())
+  restaurantId String
+  dayOfWeek    Int
+  lunchOpen    String?
+  lunchClose   String?
+  dinnerOpen   String?
+  dinnerClose  String?
+  isClosed     Boolean    @default(false)
+
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, dayOfWeek])
+  @@map("restaurant_hours")
+}
+
+model RestaurantClosure {
+  id           String     @id @default(uuid())
+  restaurantId String
+  startDate    DateTime
+  endDate      DateTime   @updatedAt
+  reason       String?
+
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@map("restaurant_closures")
+}
+
+model RestaurantPhoto {
+  id           String     @id @default(uuid())
+  restaurantId String
+  url          String
+  altText      String?
+  sortOrder    Int        @default(0)
+  type         PhotoType  @default(GALLERY)
+  isCover      Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@map("restaurant_photos")
+}
+
+// ----------------------------------------------------
+// 4. SALLE, TABLES & MENUS
+// ----------------------------------------------------
+
+model DiningArea {
+  id           String        @id @default(uuid())
+  restaurantId String
+  name         String
+  floor        Int           @default(1)
+  createdAt    DateTime      @default(now())
+
+  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  tables       DiningTable[]
+
+  @@map("dining_areas")
+}
+
+model DiningTable {
+  id           String          @id @default(uuid())
+  restaurantId String
+  areaId       String?
+  name         String
+  minCovers    Int             @default(1)
+  maxCovers    Int             @default(4)
+  isActive          Boolean            @default(true)
+  isOnlineBookable  Boolean            @default(true)
+  combinableWith    String[]           @default([])
+  qrToken           String?            @unique
+  activeSessionPin  String?
+  liveStatus        TableLiveStatus    @default(FREE)
+  posX              Int                @default(0)
+  posY              Int                @default(0)
+  shape             String             @default("SQUARE")
+
+  restaurant        Restaurant         @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  area              DiningArea?        @relation(fields: [areaId], references: [id], onDelete: SetNull)
+  reservations      Reservation[]
+  reservationTables ReservationTable[]
+  orders            TableOrder[]
+  sessions          TableSession[]
+
+  @@index([restaurantId, liveStatus])
+  @@index([areaId])
+  @@map("dining_tables")
+}
+
+model TableSession {
+  id           String             @id @default(uuid())
+  restaurantId String
+  tableId      String
+  customerId   String?
+  status       TableSessionStatus @default(ACTIVE)
+  startedAt    DateTime           @default(now())
+  endedAt      DateTime?
+
+  restaurant   Restaurant         @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  table        DiningTable        @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  customer     Customer?          @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  @@index([customerId, status])
+  @@index([tableId, status])
+  @@index([restaurantId, status])
+  @@map("table_sessions")
+}
+
+model MenuCategory {
+  id           String     @id @default(uuid())
+  restaurantId String
+  nameFr       String
+  nameAr       String?
+  sortOrder    Int        @default(0)
+
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  items        MenuItem[]
+
+  @@index([restaurantId])
+  @@map("menu_categories")
+}
+
+model MenuItem {
+  id             String                  @id @default(uuid())
+  categoryId     String
+  nameFr         String                  @map("nameFr")
+  nameAr         String?
+  description    String?                 @db.Text
+  priceDZD       Int
+  imageUrl       String?
+  isAvailable    Boolean                 @default(true)
+  allergens      String[]                @default([])
+  station        PrepStation             @default(HOT_KITCHEN)
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+
+  category       MenuCategory            @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  variants       MenuItemVariant[]
+  modifierGroups MenuItemModifierGroup[]
+  ingredients    MenuItemIngredient[]
+  orderItems     OrderItem[]
+
+  @@index([categoryId])
+  @@index([station])
+  @@map("menu_items")
+}
+
+model MenuItemVariant {
+  id            String   @id @default(uuid())
+  menuItemId    String
+  name          String
+  priceDeltaDZD Int      @default(0)
+  isDefault     Boolean  @default(false)
+  isAvailable   Boolean  @default(true)
+
+  menuItem      MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+
+  @@index([menuItemId])
+  @@map("menu_item_variants")
+}
+
+model ModifierGroup {
+  id           String                  @id @default(uuid())
+  restaurantId String
+  name         String
+  minSelect    Int                     @default(0)
+  maxSelect    Int                     @default(1)
+  isRequired   Boolean                 @default(false)
+
+  restaurant   Restaurant              @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  options      ModifierOption[]
+  menuItems    MenuItemModifierGroup[]
+
+  @@index([restaurantId])
+  @@map("modifier_groups")
+}
+
+model ModifierOption {
+  id            String        @id @default(uuid())
+  groupId       String
+  name          String
+  priceDeltaDZD Int           @default(0)
+  isAvailable   Boolean       @default(true)
+
+  group         ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([groupId])
+  @@map("modifier_options")
+}
+
+model MenuItemModifierGroup {
+  menuItemId      String
+  modifierGroupId String
+
+  menuItem        MenuItem      @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  modifierGroup   ModifierGroup @relation(fields: [modifierGroupId], references: [id], onDelete: Cascade)
+
+  @@id([menuItemId, modifierGroupId])
+  @@map("menu_item_modifier_groups")
+}
+
+model Ingredient {
+  id             String                 @id @default(uuid())
+  restaurantId   String
+  name           String
+  unit           String                 @default("g")
+  currentStock   Float                  @default(0)
+  minThreshold   Float                  @default(0)
+  costPerUnitDZD Int                    @default(0)
+  updatedAt      DateTime               @updatedAt
+
+  restaurant     Restaurant             @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  menuItems      MenuItemIngredient[]
+  movements      StockMovement[]
+  wastes         StockWaste[]
+
+  @@index([restaurantId])
+  @@map("ingredients")
+}
+
+model MenuItemIngredient {
+  menuItemId       String
+  ingredientId     String
+  quantityRequired Float
+
+  menuItem         MenuItem   @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  ingredient       Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+
+  @@id([menuItemId, ingredientId])
+  @@map("menu_item_ingredients")
+}
+
+model StockMovement {
+  id           String     @id @default(uuid())
+  restaurantId String
+  ingredientId String
+  orderId      String?
+  delta        Float
+  reason       String
+  createdAt    DateTime   @default(now())
+
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, createdAt])
+  @@index([ingredientId])
+  @@map("stock_movements")
+}
+
+model StockWaste {
+  id               String     @id @default(uuid())
+  restaurantId     String
+  ingredientId     String
+  quantity         Float
+  reason           String
+  costDZD          Int        @default(0)
+  recordedByUserId String?
+  createdAt        DateTime   @default(now())
+
+  restaurant       Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  ingredient       Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, createdAt])
+  @@index([ingredientId])
+  @@map("stock_waste")
+}
+
+// ----------------------------------------------------
+// 5. RÉSERVATIONS & AVIS CERTIFIÉS MULTI-CRITÈRES
+// ----------------------------------------------------
+
+model Reservation {
+  id              String            @id @default(uuid())
+  referenceNumber String            @unique
+  restaurantId         String
+  userId               String?
+  guestProfileId       String?
+  tableId              String?
+  promoSlotId          String?
+  promoDiscountPercent Int?
+  requiresManualConfirm Boolean          @default(false)
+  source               ReservationSource @default(WEB)
+  type                 ReservationType   @default(ONLINE)
+  reviewInviteSentAt   DateTime?
+  guestName            String
+  guestPhone           String
+  guestEmail           String?
+  date                 DateTime
+  time                 String
+  startsAt             DateTime?
+  endsAt               DateTime?
+  covers               Int
+  status               ReservationStatus @default(PENDING)
+  specialRequests      String?           @db.Text
+  billAmountDZD        Int?
+  guestAccessTokenHash String?           @unique
+  isBlindBooking       Boolean           @default(false)
+  mysteryRewardClaimed Boolean           @default(false)
+  mysteryRewardLabel   String?
+  seatedAt             DateTime?
+  completedAt          DateTime?
+  cancelledAt          DateTime?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  restaurant           Restaurant        @relation(fields: [restaurantId], references: [id], onDelete: Restrict)
+  user                 User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  guestProfile         GuestProfile?     @relation(fields: [guestProfileId], references: [id], onDelete: SetNull)
+  table                DiningTable?      @relation(fields: [tableId], references: [id], onDelete: SetNull)
+  promoSlot            PromoSlot?        @relation(fields: [promoSlotId], references: [id], onDelete: SetNull)
+  review               Review?
+  orders               TableOrder[]
+  pointTransactions    PointTransaction[]
+  assignedTables       ReservationTable[]
+
+  @@index([restaurantId, date, status])
+  @@index([restaurantId, startsAt, endsAt, status])
+  @@index([userId, date])
+  @@index([guestPhone, status])
+  @@index([guestProfileId])
+  @@index([promoSlotId])
+  @@map("reservations")
+}
+
+model ServiceSlotRule {
+  id                        String     @id @default(uuid())
+  restaurantId              String
+  name                      String?
+  dayOfWeek                 Int
+  startTime                 String
+  endTime                   String
+  slotIntervalMinutes       Int        @default(15)
+  defaultDurationMinutes    Int        @default(90)
+  largePartyDurationMinutes Int        @default(120)
+  maxCoversPerSlot          Int        @default(40)
+  maxPartySizeOnline        Int        @default(8)
+  minLeadTimeMinutes        Int        @default(60)
+  isClosedManually          Boolean    @default(false)
+  createdAt                 DateTime   @default(now())
+  updatedAt                 DateTime   @updatedAt
+
+  restaurant                Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, dayOfWeek, isClosedManually])
+  @@map("service_slot_rules")
+}
+
+model ReservationTable {
+  reservationId String
+  tableId       String
+  assignedAt    DateTime    @default(now())
+
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  table         DiningTable @relation(fields: [tableId], references: [id], onDelete: Cascade)
+
+  @@id([reservationId, tableId])
+  @@index([tableId])
+  @@map("reservation_tables")
+}
+
+model Review {
+  id                 String       @id @default(uuid())
+  restaurantId       String
+  userId             String
+  reservationId      String       @unique
+  rating             Int
+  foodRating         Int          @default(5)
+  serviceRating      Int          @default(5)
+  ambianceRating     Int          @default(5)
+  priceQualityRating Int          @default(5)
+  comment            String       @db.Text
+  photos             String[]     @default([])
+  tags               String[]     @default([])
+  reply              String?      @db.Text
+  restaurantReply    String?      @db.Text
+  repliedAt          DateTime?
+  status             ReviewStatus @default(PUBLISHED)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  restaurant         Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  user               User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reservation        Reservation  @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, status])
+  @@map("reviews")
+}
+
+// ----------------------------------------------------
+// 6. SYSTÈME POS, KDS & CLÔTURE DE CAISSE (Z-REPORT)
+// ----------------------------------------------------
+
+model TableOrder {
+  id              String           @id @default(uuid())
+  restaurantId    String
+  diningTableId   String?
+  reservationId   String?
+  customerId      String?
+  orderType        OrderType        @default(DINE_IN)
+  source           OrderSource      @default(POS_WAITER)
+  status           TableOrderStatus @default(OPEN)
+  note             String?
+  guestNote        String?
+  deliveryAddress  String?
+  deliveryPhone   String?
+  pickupTime      DateTime?
+  customerName    String?
+  customerPhone   String?
+  pickupCode      String?
+  isNoShow        Boolean          @default(false)
+  clientMutationId String?         @unique
+  subtotalDZD          Int              @default(0)
+  discountDZD          Int              @default(0)
+  promoSlotId          String?
+  promoDiscountPercent Int?
+  promoDiscountDZD     Int              @default(0)
+  goPointsUsed         Int              @default(0)
+  goPointsDiscountDZD  Int              @default(0)
+  taxRateBps           Int              @default(0)
+  taxAmountDZD         Int              @default(0)
+  tipDZD               Int              @default(0)
+  totalAmountDZD       Int              @default(0)
+  submittedAt          DateTime?
+  billedAt             DateTime?
+  paidAt               DateTime?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  restaurant           Restaurant       @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  diningTable          DiningTable?     @relation(fields: [diningTableId], references: [id], onDelete: Restrict)
+  reservation          Reservation?     @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+  customer             Customer?        @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  promoSlot            PromoSlot?       @relation(fields: [promoSlotId], references: [id], onDelete: SetNull)
+  items                OrderItem[]
+  payments             OrderPayment[]
+  pointTransactions    PointTransaction[]
+
+  @@index([restaurantId, status])
+  @@index([restaurantId, createdAt])
+  @@index([diningTableId, status])
+  @@index([customerId])
+  @@index([promoSlotId])
+  @@map("table_orders")
+}
+
+model OrderItem {
+  id            String          @id @default(uuid())
+  orderId       String
+  menuItemId    String
+  variantId     String?
+  variantName   String?
+  modifiersJson Json?
+  station       PrepStation     @default(HOT_KITCHEN)
+  quantity      Int             @default(1)
+  paidQuantity  Int             @default(0)
+  unitPriceDZD  Int
+  totalPriceDZD Int             @default(0)
+  status        OrderItemStatus @default(QUEUED)
+  notes         String?
+  startedAt     DateTime?
+  readyAt       DateTime?
+  servedAt      DateTime?
+  createdAt     DateTime        @default(now())
+
+  order         TableOrder      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem      MenuItem        @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
+
+  @@index([orderId, status])
+  @@index([station, status])
+  @@map("order_items")
+}
+
+model OrderPayment {
+  id               String        @id @default(uuid())
+  orderId          String
+  amountDZD        Int
+  tipDZD           Int           @default(0)
+  cashReceivedDZD  Int?
+  changeGivenDZD   Int?
+  method           PaymentMethod @default(CASH)
+  status           PaymentStatus @default(COMPLETED)
+  reference        String?
+  clientMutationId String?       @unique
+  createdAt        DateTime      @default(now())
+
+  order            TableOrder    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("order_payments")
+}
+
+model CustomerTrust {
+  id           String    @id @default(uuid())
+  phone        String    @unique
+  noShowCount  Int       @default(0)
+  isBlocked    Boolean   @default(false)
+  lastNoShowAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@map("customer_trust")
+}
+
+model DailyCashRegister {
+  id                       String     @id @default(uuid())
+  restaurantId             String
+  date                     DateTime
+  totalCashDZD             Int        @default(0)
+  totalCardDZD             Int        @default(0)
+  totalCibDZD              Int        @default(0)
+  totalEdahabiaDZD         Int        @default(0)
+  totalTipsDZD             Int        @default(0)
+  totalPromoDiscountDZD    Int        @default(0)
+  totalGoPointsDiscountDZD Int        @default(0)
+  countedCashDZD           Int?
+  cashVarianceDZD          Int?
+  totalOrdersCount         Int        @default(0)
+  totalCoversCount         Int        @default(0)
+  closedAt                 DateTime   @default(now())
+  closedByUserId           String
+
+  restaurant       Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  closedByUser     User       @relation(fields: [closedByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([restaurantId, date])
+  @@map("daily_cash_registers")
+}
+
+// ----------------------------------------------------
+// 7. PROGRAMME DE FIDÉLITÉ & HISTORIQUE
+// ----------------------------------------------------
+
+model LoyaltyPass {
+  id            String           @id @default(uuid())
+  userId        String           @unique
+  qrCodeToken   String           @unique @default(uuid())
+  pointsBalance Int              @default(0)
+  tierStatus    LoyaltyTier      @default(BRONZE)
+  visitsCount   Int              @default(0)
+  totalSpentDZD Int              @default(0)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  history       LoyaltyHistory[]
+
+  @@map("loyalty_passes")
+}
+
+model LoyaltyHistory {
+  id            String      @id @default(uuid())
+  loyaltyPassId String
+  restaurantId  String?
+  pointsDelta   Int
+  reason        String
+  createdAt     DateTime    @default(now())
+
+  loyaltyPass   LoyaltyPass @relation(fields: [loyaltyPassId], references: [id], onDelete: Cascade)
+  restaurant    Restaurant? @relation(fields: [restaurantId], references: [id], onDelete: SetNull)
+
+  @@index([loyaltyPassId])
+  @@index([restaurantId])
+  @@map("loyalty_history")
+}
+
+// ----------------------------------------------------
+// 8. CRM CLIENT, PROMOTIONS & BUS TEMPS RÉEL
+// ----------------------------------------------------
+
+model Customer {
+  id              String         @id @default(uuid())
+  restaurantId    String
+  userId          String?
+  guestProfileId  String?
+  fullName        String
+  phone           String
+  email           String?
+  tags            String[]       @default([])
+  notes           String?        @db.Text
+  pointsBalance   Int            @default(0)
+  totalVisits     Int            @default(0)
+  totalSpentDZD   Int            @default(0)
+  averageSpendDZD Int            @default(0)
+  lastVisitAt     DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  restaurant      Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  guestProfile    GuestProfile?  @relation(fields: [guestProfileId], references: [id], onDelete: SetNull)
+  orders          TableOrder[]
+  tableSessions   TableSession[]
+
+  @@unique([restaurantId, phone])
+  @@index([restaurantId])
+  @@index([restaurantId, lastVisitAt])
+  @@index([guestProfileId])
+  @@map("customers")
+}
+
+// ----------------------------------------------------
+// 8b. THEFORK++ : FIABILITÉ, YIELD PROMO & GOPOINTS
+// ----------------------------------------------------
+
+model GuestProfile {
+  id                String        @id @default(uuid())
+  phone             String        @unique
+  userId            String?       @unique
+  reliabilityScore  Int           @default(100)
+  totalBookings     Int           @default(0)
+  completedBookings Int           @default(0)
+  noShowCount       Int           @default(0)
+  lateCancelCount   Int           @default(0)
+  lastBookingAt     DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  user              User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  reservations      Reservation[]
+  customers         Customer[]
+
+  @@index([reliabilityScore])
+  @@map("guest_profiles")
+}
+
+model PromoSlot {
+  id              String        @id @default(uuid())
+  restaurantId    String
+  dayOfWeek       Int
+  startTime       String
+  endTime         String
+  discountPercent Int
+  maxCovers       Int
+  currentCovers   Int           @default(0)
+  appliesTo       PromoScope    @default(ALL_MENU)
+  selectedItemIds String[]      @default([])
+  label           String?
+  isActive        Boolean       @default(true)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  restaurant      Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  reservations    Reservation[]
+  tableOrders     TableOrder[]
+
+  @@index([restaurantId, dayOfWeek, isActive])
+  @@map("promo_slots")
+}
+
+model PointTransaction {
+  id           String               @id @default(uuid())
+  userId       String
+  amount       Int
+  type         PointTransactionType
+  restaurantId String?
+  bookingId    String?
+  orderId      String?
+  voucherCode  String?
+  discountDZD  Int?
+  description  String
+  createdAt    DateTime             @default(now())
+
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurant   Restaurant?          @relation(fields: [restaurantId], references: [id], onDelete: SetNull)
+  booking      Reservation?         @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  order        TableOrder?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([restaurantId, createdAt])
+  @@index([bookingId])
+  @@map("point_transactions")
+}
+
+model Promotion {
+  id            String       @id @default(uuid())
+  restaurantId  String
+  name          String
+  code          String
+  discountType  DiscountType @default(PERCENT)
+  discountValue Int
+  minOrderDZD   Int          @default(0)
+  minTier       LoyaltyTier?
+  isActive      Boolean      @default(true)
+  validUntil    DateTime?
+  createdAt     DateTime     @default(now())
+
+  restaurant    Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, code])
+  @@index([restaurantId, isActive])
+  @@map("promotions")
+}
+
+model RealtimeEvent {
+  id           String     @id @default(uuid())
+  restaurantId String
+  eventType    String
+  payload      Json
+  createdAt    DateTime   @default(now())
+
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, createdAt])
+  @@map("realtime_events")
+}
+
+// ----------------------------------------------------
+// 9. LISTE D'ATTENTE VIRTUELLE (COUPE-FILE QR)
+// ----------------------------------------------------
+
+model WaitlistEntry {
+  id           String         @id @default(uuid())
+  restaurantId String
+  guestName    String
+  guestPhone   String
+  partySize    Int            @default(2)
+  status       WaitlistStatus @default(WAITING)
+  note         String?
+  createdAt    DateTime       @default(now())
+  notifiedAt   DateTime?
+  seatedAt     DateTime?
+  closedAt     DateTime?
+
+  restaurant   Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, status, createdAt])
+  @@map("waitlist_entries")
+}
+
+// ----------------------------------------------------
+// 10. SIGNALEMENTS & TICKETS SUPPORT (CLIENTS & PROS -> ADMIN)
+// ----------------------------------------------------
+
+model Report {
+  id            String             @id @default(uuid())
+  reporterType  ReportReporterType
+  category      ReportCategory     @default(OTHER)
+  status        ReportStatus       @default(OPEN)
+  reporterId    String?
+  restaurantId  String?
+  reporterName  String
+  reporterPhone String?
+  reporterEmail String?
+  subject       String
+  description   String             @db.Text
+  adminNote     String?            @db.Text
+  resolvedAt    DateTime?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  reporter      User?              @relation(fields: [reporterId], references: [id], onDelete: SetNull)
+  restaurant    Restaurant?        @relation(fields: [restaurantId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([restaurantId])
+  @@map("reports")
+}
+
+// ----------------------------------------------------
+// 11. JOURNAL D'AUDIT FORENSIQUE (APPEND-ONLY)
+// ----------------------------------------------------
+
+enum AuditAction {
+  USER_LOGIN_FAILED
+  USER_LOGIN_SUCCEEDED
+  USER_REGISTERED
+  RESTAURANT_STATUS_CHANGED
+  PERMISSION_MUTATED
+  FINANCIAL_REPORT_GENERATED
+  ORDER_CANCELLED
+  TENANT_ACCESS_DENIED
+  RATE_LIMIT_TRIGGERED
+  RESERVATION_CREATED
+  RESERVATION_MUTATED
+}
+
+model AuditLog {
+  id         String      @id @default(uuid())
+  action     AuditAction
+  actorId    String?
+  ipHash     String?
+  userAgent  String?
+  resourceId String?
+  metadata   Json?
+  createdAt  DateTime    @default(now())
+
+  @@index([action, createdAt])
+  @@index([actorId, createdAt])
+  @@index([resourceId])
+  @@map("audit_logs")
+}
+
+// ----------------------------------------------------
+// 12. GAMIFICATION, PASSEPORT GOURMAND & EXCLUSIVITÉS
+// ----------------------------------------------------
+
+model UserPassport {
+  id              String          @id @default(uuid())
+  userId          String          @unique
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  explorationRank String          @default("NOVICE") // NOVICE, EXPLORATEUR, GOURMET, CRITIQUE_OR
+  stampsCount     Int             @default(0)
+  stamps          PassportStamp[]
+  unlockedBadges  UserBadge[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@map("user_passports")
+}
+
+model PassportStamp {
+  id          String       @id @default(uuid())
+  passportId  String
+  passport    UserPassport @relation(fields: [passportId], references: [id], onDelete: Cascade)
+  communeName String
+  wilayaCode  String
+  visitedAt   DateTime     @default(now())
+
+  @@index([passportId])
+  @@map("passport_stamps")
+}
+
+model UserBadge {
+  id         String       @id @default(uuid())
+  passportId String
+  passport   UserPassport @relation(fields: [passportId], references: [id], onDelete: Cascade)
+  badgeCode  String
+  awardedAt  DateTime     @default(now())
+
+  @@unique([passportId, badgeCode])
+  @@map("user_badges")
+}
+
+model CuratedList {
+  id          String            @id @default(uuid())
+  userId      String
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  isPublic    Boolean           @default(true)
+  likesCount  Int               @default(0)
+  items       CuratedListItem[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([userId])
+  @@map("curated_lists")
+}
+
+model CuratedListItem {
+  id           String      @id @default(uuid())
+  listId       String
+  list         CuratedList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  restaurantId String
+  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  personalTip  String?
+  addedAt      DateTime    @default(now())
+
+  @@unique([listId, restaurantId])
+  @@map("curated_list_items")
+}
+
+model SecretTableDrop {
+  id            String     @id @default(uuid())
+  restaurantId  String
+  restaurant    Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  title         String
+  availableDate DateTime
+  timeSlot      String
+  guestsCount   Int
+  accessCode    String?
+  isClaimed     Boolean    @default(false)
+  claimedById   String?
+  expiresAt     DateTime
+  createdAt     DateTime   @default(now())
+
+  @@index([restaurantId])
+  @@map("secret_table_drops")
+}
+
+// ----------------------------------------------------
+// 9. TÉLÉMÉTRIE & AUTO-AMÉLIORATION IA
+// ----------------------------------------------------
+
+model AnalyticsEvent {
+  id           String   @id @default(uuid())
+  eventType    String
+  path         String?
+  restaurantId String?
+  userId       String?
+  query        String?
+  step         String?
+  errorMessage String?
+  metadata     Json?
+  createdAt    DateTime @default(now())
+
+  @@index([eventType, createdAt])
+  @@index([restaurantId, createdAt])
+  @@map("analytics_events")
+}
+
+model SearchAlias {
+  id          String   @id @default(uuid())
+  alias       String   @unique
+  targetQuery String
+  hitCount    Int      @default(1)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("search_aliases")
+}
+
+model AiImprovementReport {
+  id           String    @id @default(uuid())
+  scope        String    @default("PLATFORM")
+  restaurantId String?
+  summary      String    @db.Text
+  frictions    Json
+  proposals    Json
+  status       String    @default("OPEN")
+  createdAt    DateTime  @default(now())
+  appliedAt    DateTime?
+
+  @@index([scope, status, createdAt])
+  @@index([restaurantId, createdAt])
+  @@map("ai_improvement_reports")
+}
+
+// ----------------------------------------------------
+// 13. BOUCLE DE CORRECTION DE BUGS ASSISTÉE PAR IA
+// ----------------------------------------------------
+
+enum BugReportStatus {
+  OPEN
+  ANALYZING
+  PR_READY
+  MERGED
+  REJECTED
+  FAILED
+}
+
+model BugReport {
+  id            String          @id @default(cuid())
+  title         String
+  description   String          @db.Text
+  pageUrl       String
+  consoleErrors Json?
+  userAgent     String?
+  viewport      String?
+  reporterId    String?
+  status        BugReportStatus @default(OPEN)
+  aiSummary     String?         @db.Text
+  aiPatchDiff   String?         @db.Text
+  prNumber      Int?
+  prUrl         String?
+  branchName    String?
+  previewUrl    String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  reporter      User?           @relation(fields: [reporterId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([reporterId])
+  @@map("bug_reports")
+}
