@@ -99,23 +99,23 @@ export function HoursManagerClient({
       )}
 
       {/* Configuration de la capacité */}
-      <div className="bg-white border border-[#E5E7EB] p-6 rounded-2xl shadow-xs space-y-4">
+      <div className="bg-card border border-border p-6 rounded-2xl shadow-xs space-y-4">
         <div className="flex items-center gap-3">
           <div className="p-2.5 rounded-xl bg-[#D94E28]/10 text-[#D94E28]">
             <Users className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-[#242424]">
+            <h2 className="text-base font-bold text-foreground">
               Capacité maximale de la salle
             </h2>
-            <p className="text-xs text-[#777777]">
+            <p className="text-xs text-muted-foreground">
               Nombre total de couverts acceptés en simultané sur un même créneau de service.
             </p>
           </div>
         </div>
 
         <div className="max-w-xs">
-          <label className="block text-xs font-semibold text-[#242424] mb-1">
+          <label className="block text-xs font-semibold text-foreground mb-1">
             Nombre de places assises
           </label>
           <input
@@ -124,32 +124,32 @@ export function HoursManagerClient({
             max="1000"
             value={capacity}
             onChange={(e) => setCapacity(parseInt(e.target.value, 10) || 0)}
-            className="w-full text-sm font-semibold px-3 py-2 border border-[#E5E7EB] rounded-lg focus:outline-none focus:border-[#D94E28]"
+            className="w-full text-sm font-semibold px-3 py-2 bg-background text-foreground border border-border rounded-lg focus:outline-none focus:border-[#D94E28]"
             required
           />
         </div>
       </div>
 
       {/* Grille des 7 jours */}
-      <div className="bg-white border border-[#E5E7EB] rounded-2xl shadow-xs overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#E5E7EB] flex items-center gap-2">
+      <div className="bg-card border border-border rounded-2xl shadow-xs overflow-hidden">
+        <div className="px-6 py-4 border-b border-border flex items-center gap-2">
           <Clock className="h-4 w-4 text-[#D94E28]" />
-          <h2 className="text-base font-bold text-[#242424]">
+          <h2 className="text-base font-bold text-foreground">
             Services & Jours d&apos;ouverture
           </h2>
         </div>
 
-        <div className="divide-y divide-[#E5E7EB]">
+        <div className="divide-y divide-border">
           {hours.map((row) => (
             <div
               key={row.dayOfWeek}
               className={`p-4 md:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-colors ${
-                row.isClosed ? "bg-gray-50/70" : "bg-white"
+                row.isClosed ? "bg-muted/40" : "bg-card"
               }`}
             >
               {/* Nom du jour et bascule Fermé */}
               <div className="w-40 shrink-0">
-                <span className="font-bold text-sm text-[#242424] block">
+                <span className="font-bold text-sm text-foreground block">
                   {DAYS_NAMES[row.dayOfWeek]}
                 </span>
                 <label className="inline-flex items-center gap-2 mt-1 cursor-pointer">
@@ -159,9 +159,9 @@ export function HoursManagerClient({
                     onChange={(e) =>
                       handleDayChange(row.dayOfWeek, "isClosed", e.target.checked)
                     }
-                    className="rounded border-[#E5E7EB] text-[#D94E28] focus:ring-[#D94E28]"
+                    className="rounded border-border text-[#D94E28] focus:ring-[#D94E28]"
                   />
-                  <span className="text-xs text-[#777777]">
+                  <span className="text-xs text-muted-foreground">
                     {row.isClosed ? "Fermé toute la journée" : "Ouvert"}
                   </span>
                 </label>
@@ -171,8 +171,8 @@ export function HoursManagerClient({
               {!row.isClosed ? (
                 <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Service Midi */}
-                  <div className="bg-[#F9FAFB] p-3 rounded-xl border border-[#E5E7EB] space-y-1.5">
-                    <span className="text-xs font-semibold text-[#242424] block">
+                  <div className="bg-muted/50 p-3 rounded-xl border border-border space-y-1.5">
+                    <span className="text-xs font-semibold text-foreground block">
                       Service Midi
                     </span>
                     <div className="flex items-center gap-2">
@@ -186,9 +186,9 @@ export function HoursManagerClient({
                             e.target.value || null
                           )
                         }
-                        className="text-xs px-2 py-1.5 bg-white border border-[#E5E7EB] rounded-lg"
+                        className="text-xs px-2 py-1.5 bg-background text-foreground border border-border rounded-lg"
                       />
-                      <span className="text-xs text-[#777777]">à</span>
+                      <span className="text-xs text-muted-foreground">à</span>
                       <input
                         type="time"
                         value={row.lunchClose ?? ""}
@@ -199,14 +199,14 @@ export function HoursManagerClient({
                             e.target.value || null
                           )
                         }
-                        className="text-xs px-2 py-1.5 bg-white border border-[#E5E7EB] rounded-lg"
+                        className="text-xs px-2 py-1.5 bg-background text-foreground border border-border rounded-lg"
                       />
                     </div>
                   </div>
 
                   {/* Service Soir */}
-                  <div className="bg-[#F9FAFB] p-3 rounded-xl border border-[#E5E7EB] space-y-1.5">
-                    <span className="text-xs font-semibold text-[#242424] block">
+                  <div className="bg-muted/50 p-3 rounded-xl border border-border space-y-1.5">
+                    <span className="text-xs font-semibold text-foreground block">
                       Service Soir
                     </span>
                     <div className="flex items-center gap-2">
@@ -220,9 +220,9 @@ export function HoursManagerClient({
                             e.target.value || null
                           )
                         }
-                        className="text-xs px-2 py-1.5 bg-white border border-[#E5E7EB] rounded-lg"
+                        className="text-xs px-2 py-1.5 bg-background text-foreground border border-border rounded-lg"
                       />
-                      <span className="text-xs text-[#777777]">à</span>
+                      <span className="text-xs text-muted-foreground">à</span>
                       <input
                         type="time"
                         value={row.dinnerClose ?? ""}
@@ -233,13 +233,13 @@ export function HoursManagerClient({
                             e.target.value || null
                           )
                         }
-                        className="text-xs px-2 py-1.5 bg-white border border-[#E5E7EB] rounded-lg"
+                        className="text-xs px-2 py-1.5 bg-background text-foreground border border-border rounded-lg"
                       />
                     </div>
                   </div>
                 </div>
               ) : (
-                <div className="flex-1 text-xs text-[#777777] italic py-3">
+                <div className="flex-1 text-xs text-muted-foreground italic py-3">
                   Aucun service configuré pour ce jour.
                 </div>
               )}

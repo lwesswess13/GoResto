@@ -2,6 +2,7 @@
 
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { requireTenantAccess } from "@/lib/rbac";
 import { revalidatePath } from "next/cache";
 import { PrepStation } from "@prisma/client";
 import {
@@ -15,18 +16,17 @@ export type MenuActionResult = {
   error?: string;
 };
 
-async function verifyRestaurantMenuAccess(restaurantId: string, userId: string, userRole?: string) {
+async function verifyRestaurantMenuAccess(restaurantId: string, _userId?: string, _userRole?: string) {
+  try {
+    await requireTenantAccess(restaurantId, "manage_menu");
+  } catch {
+    return { ok: false as const, error: "Accès refusé pour ce restaurant." };
+  }
   const restaurant = await prisma.restaurant.findUnique({
     where: { id: restaurantId },
-    include: {
-      members: { where: { userId } },
-    },
   });
   if (!restaurant) {
     return { ok: false as const, error: "Établissement introuvable." };
-  }
-  if (userRole !== "SUPER_ADMIN" && restaurant.members.length === 0) {
-    return { ok: false as const, error: "Accès refusé pour ce restaurant." };
   }
   return { ok: true as const, restaurant };
 }
@@ -60,11 +60,9 @@ export async function toggleItemAvailability(
       return { success: false, error: "Article introuvable." };
     }
 
-    const userRole = session.user.role;
-    if (
-      userRole !== "SUPER_ADMIN" &&
-      item.category.restaurant.members.length === 0
-    ) {
+    try {
+      await requireTenantAccess(item.category.restaurantId, "manage_menu");
+    } catch {
       return { success: false, error: "Accès refusé pour ce restaurant." };
     }
 
@@ -127,11 +125,9 @@ export async function createMenuItem(formData: FormData): Promise<MenuActionResu
       return { success: false, error: "Catégorie introuvable." };
     }
 
-    const userRole = session.user.role;
-    if (
-      userRole !== "SUPER_ADMIN" &&
-      category.restaurant.members.length === 0
-    ) {
+    try {
+      await requireTenantAccess(category.restaurantId, "manage_menu");
+    } catch {
       return { success: false, error: "Accès refusé." };
     }
 
@@ -184,11 +180,9 @@ export async function deleteMenuItem(itemId: string): Promise<MenuActionResult> 
       return { success: false, error: "Article introuvable." };
     }
 
-    const userRole = session.user.role;
-    if (
-      userRole !== "SUPER_ADMIN" &&
-      item.category.restaurant.members.length === 0
-    ) {
+    try {
+      await requireTenantAccess(item.category.restaurantId, "manage_menu");
+    } catch {
       return { success: false, error: "Accès refusé." };
     }
 
@@ -245,10 +239,9 @@ export async function updateMenuItem(input: {
       return { success: false, error: "Plat introuvable." };
     }
 
-    if (
-      session.user.role !== "SUPER_ADMIN" &&
-      item.category.restaurant.members.length === 0
-    ) {
+    try {
+      await requireTenantAccess(item.category.restaurantId, "manage_menu");
+    } catch {
       return { success: false, error: "Accès refusé." };
     }
 
@@ -369,10 +362,9 @@ export async function updateMenuCategory(input: {
       return { success: false, error: "Catégorie introuvable." };
     }
 
-    if (
-      session.user.role !== "SUPER_ADMIN" &&
-      category.restaurant.members.length === 0
-    ) {
+    try {
+      await requireTenantAccess(category.restaurantId, "manage_menu");
+    } catch {
       return { success: false, error: "Accès refusé." };
     }
 
@@ -416,10 +408,9 @@ export async function deleteMenuCategory(categoryId: string): Promise<MenuAction
       return { success: false, error: "Catégorie introuvable." };
     }
 
-    if (
-      session.user.role !== "SUPER_ADMIN" &&
-      category.restaurant.members.length === 0
-    ) {
+    try {
+      await requireTenantAccess(category.restaurantId, "manage_menu");
+    } catch {
       return { success: false, error: "Accès refusé." };
     }
 

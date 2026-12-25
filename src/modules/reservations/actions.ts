@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { Prisma, ReservationSource, ReservationStatus } from "@prisma/client";
 import { isValid, parseISO } from "date-fns";
+import { buildAlgiersDateTime, getAlgiersDayBounds } from "@/lib/algiers-time";
 import { revalidatePath } from "next/cache";
 import crypto from "crypto";
 import { timeToMinutes } from "./availability";
@@ -160,10 +161,8 @@ export async function createReservation(
       };
     }
 
-    const reservationDate = parsedDate;
-    const [reqHour, reqMinute] = time.split(":").map(Number);
-    const slotDateTime = new Date(reservationDate);
-    slotDateTime.setHours(reqHour, reqMinute, 0, 0);
+    const reservationDate = buildAlgiersDateTime(dateStr, "00:00");
+    const slotDateTime = buildAlgiersDateTime(dateStr, time);
     const minNoticeMs = (restaurant.minNoticeMinutes || 0) * 60_000;
     if (slotDateTime.getTime() < Date.now() + minNoticeMs) {
       return {
@@ -187,11 +186,8 @@ export async function createReservation(
         throw new Error("TABLES_FULL");
       }
 
-      // 2. Récupérer les réservations existantes de la journée qui se chevauchent
-      const startOfDay = new Date(reservationDate);
-      startOfDay.setHours(0, 0, 0, 0);
-      const endOfDay = new Date(reservationDate);
-      endOfDay.setHours(23, 59, 59, 999);
+      // 2. Récupérer les réservations existantes de la journée qui se chevauchent (fuseau Alger)
+      const { dayStart: startOfDay, dayEnd: endOfDay } = getAlgiersDayBounds(dateStr);
 
       const existingReservations = await tx.reservation.findMany({
         where: {

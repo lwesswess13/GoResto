@@ -1,4 +1,9 @@
 import { PrismaClient } from "@prisma/client";
+import { getValidatedEnv } from "@/lib/env";
+
+if (process.env.NEXT_PHASE !== "phase-production-build") {
+  getValidatedEnv();
+}
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;

@@ -274,6 +274,7 @@ model Commune {
   wilaya      Wilaya       @relation(fields: [wilayaCode], references: [code], onDelete: Restrict)
   restaurants Restaurant[]
 
+  @@index([wilayaCode])
   @@map("communes")
 }
 
@@ -339,14 +340,14 @@ model Restaurant {
   ownerNationalIdNumber    String?
   ownerPhone               String?
   legalBusinessName        String?
-  tradeRegisterNumber      String?
-  taxIdentificationNumber  String?
+  tradeRegisterNumber      String?             @unique
+  taxIdentificationNumber  String?             @unique
   idCardDocumentUrl        String?
   tradeRegisterDocumentUrl String?
   rejectionReason          String?
 
   // Système d'avis hybride (Certifié GoResto + Google Maps)
-  googlePlaceId            String?
+  googlePlaceId            String?             @unique
   googleRating             Float?
   googleReviewsCount       Int?
   averageRating            Float               @default(0)
@@ -413,6 +414,7 @@ model RestaurantMember {
   user               User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([restaurantId, userId])
+  @@unique([restaurantId, pinCode])
   @@index([restaurantId])
   @@index([userId])
   @@map("restaurant_members")
@@ -443,6 +445,7 @@ model RestaurantClosure {
 
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
+  @@index([restaurantId])
   @@map("restaurant_closures")
 }
 
@@ -458,6 +461,7 @@ model RestaurantPhoto {
 
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
+  @@index([restaurantId])
   @@map("restaurant_photos")
 }
 
@@ -475,6 +479,7 @@ model DiningArea {
   restaurant   Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   tables       DiningTable[]
 
+  @@index([restaurantId])
   @@map("dining_areas")
 }
 
@@ -616,6 +621,8 @@ model MenuItemModifierGroup {
   modifierGroup   ModifierGroup @relation(fields: [modifierGroupId], references: [id], onDelete: Cascade)
 
   @@id([menuItemId, modifierGroupId])
+  @@index([menuItemId])
+  @@index([modifierGroupId])
   @@map("menu_item_modifier_groups")
 }
 
@@ -647,6 +654,8 @@ model MenuItemIngredient {
   ingredient       Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
 
   @@id([menuItemId, ingredientId])
+  @@index([menuItemId])
+  @@index([ingredientId])
   @@map("menu_item_ingredients")
 }
 
@@ -677,7 +686,7 @@ model StockWaste {
   recordedByUserId String?
   createdAt        DateTime   @default(now())
 
-  restaurant       Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurant       Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Restrict)
   ingredient       Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
 
   @@index([restaurantId, createdAt])
@@ -739,6 +748,7 @@ model Reservation {
   @@index([guestPhone, status])
   @@index([guestProfileId])
   @@index([promoSlotId])
+  @@index([tableId])
   @@map("reservations")
 }
 
@@ -775,6 +785,7 @@ model ReservationTable {
 
   @@id([reservationId, tableId])
   @@index([tableId])
+  @@index([reservationId])
   @@map("reservation_tables")
 }
 
@@ -803,6 +814,7 @@ model Review {
   reservation        Reservation  @relation(fields: [reservationId], references: [id], onDelete: Cascade)
 
   @@index([restaurantId, status])
+  @@index([userId])
   @@map("reviews")
 }
 
@@ -846,7 +858,7 @@ model TableOrder {
   createdAt            DateTime         @default(now())
   updatedAt            DateTime         @updatedAt
 
-  restaurant           Restaurant       @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurant           Restaurant       @relation(fields: [restaurantId], references: [id], onDelete: Restrict)
   diningTable          DiningTable?     @relation(fields: [diningTableId], references: [id], onDelete: Restrict)
   reservation          Reservation?     @relation(fields: [reservationId], references: [id], onDelete: SetNull)
   customer             Customer?        @relation(fields: [customerId], references: [id], onDelete: SetNull)
@@ -860,6 +872,7 @@ model TableOrder {
   @@index([diningTableId, status])
   @@index([customerId])
   @@index([promoSlotId])
+  @@index([reservationId])
   @@map("table_orders")
 }
 
@@ -887,6 +900,7 @@ model OrderItem {
 
   @@index([orderId, status])
   @@index([station, status])
+  @@index([menuItemId])
   @@map("order_items")
 }
 
@@ -939,10 +953,11 @@ model DailyCashRegister {
   closedAt                 DateTime   @default(now())
   closedByUserId           String
 
-  restaurant       Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurant       Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Restrict)
   closedByUser     User       @relation(fields: [closedByUserId], references: [id], onDelete: Restrict)
 
   @@unique([restaurantId, date])
+  @@index([closedByUserId])
   @@map("daily_cash_registers")
 }
 
@@ -1011,6 +1026,7 @@ model Customer {
   tableSessions   TableSession[]
 
   @@unique([restaurantId, phone])
+  @@unique([restaurantId, userId])
   @@index([restaurantId])
   @@index([restaurantId, lastVisitAt])
   @@index([guestProfileId])
@@ -1074,7 +1090,7 @@ model PointTransaction {
   restaurantId String?
   bookingId    String?
   orderId      String?
-  voucherCode  String?
+  voucherCode  String?              @unique
   discountDZD  Int?
   description  String
   createdAt    DateTime             @default(now())
@@ -1087,6 +1103,7 @@ model PointTransaction {
   @@index([userId, createdAt])
   @@index([restaurantId, createdAt])
   @@index([bookingId])
+  @@index([orderId])
   @@map("point_transactions")
 }
 
@@ -1172,6 +1189,7 @@ model Report {
 
   @@index([status, createdAt])
   @@index([restaurantId])
+  @@index([reporterId])
   @@map("reports")
 }
 
@@ -1276,6 +1294,7 @@ model CuratedListItem {
   addedAt      DateTime    @default(now())
 
   @@unique([listId, restaurantId])
+  @@index([restaurantId])
   @@map("curated_list_items")
 }
 

@@ -10,6 +10,7 @@ import {
   ReservationType,
 } from "@prisma/client";
 import { isValid, parseISO } from "date-fns";
+import { buildAlgiersDateTime, getAlgiersDayBounds } from "@/lib/algiers-time";
 import { revalidatePath } from "next/cache";
 import crypto from "crypto";
 import { z } from "zod";
@@ -191,12 +192,14 @@ export async function createReservationAtomic(
       : normalizeAlgerianPhone(input.guestPhone);
     const isWalkIn = input.type === "WALK_IN";
 
+    const { dayStart, dayEnd, dayOfWeek } = getAlgiersDayBounds(input.date);
+
     const created = await prisma.$transaction(
       async (tx) => {
         const restaurant = await tx.restaurant.findUnique({
           where: { id: input.restaurantId },
           include: {
-            hours: { where: { dayOfWeek: parsedDate.getDay() } },
+            hours: { where: { dayOfWeek } },
           },
         });
 
@@ -205,7 +208,7 @@ export async function createReservationAtomic(
         }
 
         const rules = await tx.serviceSlotRule.findMany({
-          where: { restaurantId: input.restaurantId, dayOfWeek: parsedDate.getDay() },
+          where: { restaurantId: input.restaurantId, dayOfWeek },
         });
 
         const tables = await tx.diningTable.findMany({
@@ -221,11 +224,7 @@ export async function createReservationAtomic(
           },
         });
 
-        const startsAt = buildSlotDateTime(parsedDate, input.time);
-        const dayStart = new Date(parsedDate);
-        dayStart.setHours(0, 0, 0, 0);
-        const dayEnd = new Date(parsedDate);
-        dayEnd.setHours(23, 59, 59, 999);
+        const startsAt = buildAlgiersDateTime(input.date, input.time);
 
         const existingRows = await tx.reservation.findMany({
           where: {
@@ -305,6 +304,19 @@ export async function createReservationAtomic(
           allocatedTableIds = matchedSlot.allocationHint.tableIds;
           endsAt = matchedSlot.endsAt;
         } else if (isWalkIn && input.preferredTableIds?.length) {
+          // Vérifier que toutes les tables appartiennent au restaurant cible
+          const validTables = await tx.diningTable.findMany({
+            where: {
+              id: { in: input.preferredTableIds },
+              restaurantId: input.restaurantId,
+              isActive: true,
+            },
+            select: { id: true },
+          });
+          if (validTables.length !== new Set(input.preferredTableIds).size) {
+            throw new Error("TABLE_INVALID_FOR_RESTAURANT");
+          }
+
           // Walk-in hors plage horaire standard avec table explicite
           const overlappingTableIds = new Set(
             existingReservations
@@ -410,7 +422,10 @@ export async function createReservationAtomic(
 
           if (isWalkIn) {
             await tx.diningTable.updateMany({
-              where: { id: { in: allocatedTableIds } },
+              where: {
+                id: { in: allocatedTableIds },
+                restaurantId: input.restaurantId,
+              },
               data: { liveStatus: "OCCUPIED" },
             });
           }
@@ -507,52 +522,60 @@ export async function transitionReservationStatus(
       return { success: false, error: "Authentification requise." };
     }
 
-    const existing = await prisma.reservation.findUnique({
+    const existingMeta = await prisma.reservation.findUnique({
       where: { id: reservationId },
-      include: {
-        restaurant: true,
-        assignedTables: { select: { tableId: true } },
-        promoSlot: true,
-      },
+      select: { id: true, restaurantId: true, userId: true },
     });
 
-    if (!existing) {
+    if (!existingMeta) {
       return { success: false, error: "Réservation introuvable." };
     }
 
     // RBAC : un restaurateur/staff/waiter du tenant, ou le client propriétaire pour CANCELLED_BY_GUEST
     const isGuestCancel =
       (nextStatus === "CANCELLED_BY_GUEST" || nextStatus === "CANCELLED_BY_CUSTOMER") &&
-      existing.userId === session.user.id;
+      existingMeta.userId === session.user.id;
 
     if (!isGuestCancel) {
-      await requireTenantAccess(existing.restaurantId);
+      await requireTenantAccess(existingMeta.restaurantId);
     }
-
-    // Vérification stricte de la machine à états (lève InvalidStateTransitionError si illégal)
-    assertValidReservationTransition(existing.status, nextStatus);
-
-    if (
-      nextStatus === "COMPLETED" &&
-      existing.restaurant.requireBillAmountOnExit &&
-      (!billAmountDZD || billAmountDZD <= 0)
-    ) {
-      return {
-        success: false,
-        error: "Le gérant exige la saisie du montant de l'addition pour libérer la table.",
-      };
-    }
-
-    const tableIds =
-      existing.assignedTables.length > 0
-        ? existing.assignedTables.map((t) => t.tableId)
-        : existing.tableId
-          ? [existing.tableId]
-          : [];
 
     const now = new Date();
 
     const txResult = await prisma.$transaction(async (tx) => {
+      const existing = await tx.reservation.findUnique({
+        where: { id: reservationId },
+        include: {
+          restaurant: true,
+          assignedTables: { select: { tableId: true } },
+          promoSlot: true,
+        },
+      });
+
+      if (!existing) {
+        throw new Error("Réservation introuvable.");
+      }
+
+      // Vérification stricte de la machine à états à l'intérieur de la transaction
+      assertValidReservationTransition(existing.status, nextStatus);
+
+      if (
+        nextStatus === "COMPLETED" &&
+        existing.restaurant.requireBillAmountOnExit &&
+        (!billAmountDZD || billAmountDZD <= 0)
+      ) {
+        throw new Error(
+          "Le gérant exige la saisie du montant de l'addition pour libérer la table."
+        );
+      }
+
+      const tableIds =
+        existing.assignedTables.length > 0
+          ? existing.assignedTables.map((t) => t.tableId)
+          : existing.tableId
+            ? [existing.tableId]
+            : [];
+
       const updateData: Prisma.ReservationUpdateInput = {
         status: nextStatus,
       };
@@ -693,22 +716,28 @@ export async function transitionReservationStatus(
         tx
       );
 
-      return { posOrderId: createdPosOrderId };
+      return {
+        posOrderId: createdPosOrderId,
+        inviteInfo:
+          nextStatus === "COMPLETED" &&
+          !existing.reviewInviteSentAt &&
+          existing.guestPhone
+            ? {
+                customerName: existing.guestName,
+                customerPhone: existing.guestPhone,
+                restaurantName: existing.restaurant.name,
+                restaurantSlug: existing.restaurant.slug,
+                referenceCode: existing.referenceNumber,
+                billAmountDZD: billAmountDZD ?? existing.billAmountDZD,
+              }
+            : null,
+      };
     });
 
-    if (
-      nextStatus === "COMPLETED" &&
-      !existing.reviewInviteSentAt &&
-      existing.guestPhone
-    ) {
-      await sendPostMealReviewInviteSMS({
-        customerName: existing.guestName,
-        customerPhone: existing.guestPhone,
-        restaurantName: existing.restaurant.name,
-        restaurantSlug: existing.restaurant.slug,
-        referenceCode: existing.referenceNumber,
-        billAmountDZD: billAmountDZD ?? existing.billAmountDZD,
-      }).catch((e) => console.error("Erreur envoi invite avis:", e));
+    if (txResult.inviteInfo) {
+      await sendPostMealReviewInviteSMS(txResult.inviteInfo).catch((e) =>
+        console.error("Erreur envoi invite avis:", e)
+      );
     }
 
     revalidatePath("/pro");

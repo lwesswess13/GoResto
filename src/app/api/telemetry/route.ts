@@ -3,6 +3,8 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import { getRequestMeta } from "@/lib/security-guards";
 
 const TelemetrySchema = z.object({
   eventType: z.enum([
@@ -19,11 +21,25 @@ const TelemetrySchema = z.object({
   query: z.string().max(120).optional().nullable(),
   step: z.string().max(60).optional().nullable(),
   errorMessage: z.string().max(300).optional().nullable(),
-  metadata: z.record(z.string(), z.unknown()).optional(),
+  metadata: z
+    .record(
+      z.string().max(64),
+      z.union([z.string().max(500), z.number(), z.boolean(), z.null()])
+    )
+    .optional(),
 });
 
 export async function POST(req: NextRequest) {
   try {
+    const meta = await getRequestMeta();
+    const rl = checkRateLimit(
+      `telemetry:${meta.ipAddress}`,
+      RATE_LIMITS.API_MUTATION
+    );
+    if (!rl.allowed) {
+      return NextResponse.json({ ok: false }, { status: 429 });
+    }
+
     const body = await req.json();
     const parsed = TelemetrySchema.safeParse(body);
     if (!parsed.success) {

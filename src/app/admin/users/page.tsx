@@ -18,6 +18,7 @@ export default async function AdminUsersPage() {
   }
 
   const users = await prisma.user.findMany({
+    take: 200,
     include: {
       memberships: {
         include: {

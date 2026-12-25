@@ -22,6 +22,7 @@ export function BugReportButton({ variant = "footer" }: BugReportButtonProps) {
   const [error, setError] = useState<string | null>(null);
   const [sentId, setSentId] = useState<string | null>(null);
 
+  const [capturedErrorsCount, setCapturedErrorsCount] = useState(0);
   const errorsBufferRef = useRef<CapturedConsoleError[]>([]);
 
   useEffect(() => {
@@ -30,6 +31,7 @@ export function BugReportButton({ variant = "footer" }: BugReportButtonProps) {
         entry,
         ...errorsBufferRef.current,
       ].slice(0, 10);
+      setCapturedErrorsCount(errorsBufferRef.current.length);
     };
 
     const onError = (event: ErrorEvent) => {
@@ -194,9 +196,9 @@ export function BugReportButton({ variant = "footer" }: BugReportButtonProps) {
                   />
                 </div>
 
-                {errorsBufferRef.current.length > 0 && (
+                {capturedErrorsCount > 0 && (
                   <p className="text-[11px] text-amber-300/80">
-                    {errorsBufferRef.current.length} erreur(s) console capturée(s)
+                    {capturedErrorsCount} erreur(s) console capturée(s)
                     automatiquement.
                   </p>
                 )}

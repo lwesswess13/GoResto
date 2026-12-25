@@ -2,7 +2,7 @@
 
 import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
-import { startOfDay, endOfDay } from "date-fns";
+import { getAlgiersDayBounds } from "@/lib/algiers-time";
 import {
   LoyaltyTier,
   OrderItemStatus,
@@ -188,6 +188,26 @@ export async function createPosOrder(
           throw new Error(
             "La réservation doit être au statut 'Assis à table' (SEATED) avant de créer une commande sur place."
           );
+        }
+      }
+
+      if (input.tableId) {
+        const tableRecord = await tx.diningTable.findFirst({
+          where: { id: input.tableId, restaurantId: input.restaurantId },
+          select: { id: true },
+        });
+        if (!tableRecord) {
+          throw new Error("Table introuvable pour cet établissement.");
+        }
+      }
+
+      if (input.customerId) {
+        const customerRecord = await tx.customer.findFirst({
+          where: { id: input.customerId, restaurantId: input.restaurantId },
+          select: { id: true },
+        });
+        if (!customerRecord) {
+          throw new Error("Client introuvable pour cet établissement.");
         }
       }
 
@@ -874,50 +894,59 @@ export async function registerOrderPayment(
       };
     }
 
-    const order = await prisma.tableOrder.findUnique({
+    const orderMeta = await prisma.tableOrder.findUnique({
       where: { id: orderId },
-      include: { payments: true, reservation: true },
+      select: {
+        id: true,
+        restaurantId: true,
+        reservation: { select: { referenceNumber: true } },
+      },
     });
 
-    if (!order) {
+    if (!orderMeta) {
       return { success: false, error: "Commande introuvable." };
     }
 
-    if (
-      order.status === "PAID" ||
-      order.status === "CANCELLED" ||
-      order.status === "REFUNDED"
-    ) {
-      return {
-        success: false,
-        error: `Impossible d'encaisser une commande au statut ${order.status}.`,
-      };
-    }
+    await requireTenantAccess(orderMeta.restaurantId, "operate_pos");
 
-    await requireTenantAccess(order.restaurantId, "operate_pos");
-
-    if (parsed.data.clientMutationId) {
-      const existingPay = await prisma.orderPayment.findUnique({
-        where: { clientMutationId: parsed.data.clientMutationId },
+    const txOutcome = await prisma.$transaction(async (tx) => {
+      const order = await tx.tableOrder.findUnique({
+        where: { id: orderId },
+        include: { payments: true, reservation: true },
       });
-      if (existingPay) {
-        const totalPaid = order.payments.reduce(
-          (sum, p) => (p.status === "COMPLETED" ? sum + p.amountDZD : sum),
-          0
-        );
-        const remainingDZD = Math.max(0, order.totalAmountDZD - totalPaid);
+
+      if (!order) {
+        return { error: "Commande introuvable." as const };
+      }
+
+      if (
+        order.status === "PAID" ||
+        order.status === "CANCELLED" ||
+        order.status === "REFUNDED"
+      ) {
         return {
-          success: true,
-          data: {
-            remainingDZD,
-            isFullyPaid: remainingDZD === 0 && order.totalAmountDZD > 0,
-          },
-          message: "Paiement déjà synchronisé.",
+          error: `Impossible d'encaisser une commande au statut ${order.status}.`,
         };
       }
-    }
 
-    const result = await prisma.$transaction(async (tx) => {
+      if (parsed.data.clientMutationId) {
+        const existingPay = await tx.orderPayment.findUnique({
+          where: { clientMutationId: parsed.data.clientMutationId },
+        });
+        if (existingPay) {
+          const totalPaid = order.payments.reduce(
+            (sum, p) => (p.status === "COMPLETED" ? sum + p.amountDZD : sum),
+            0
+          );
+          const remainingDZD = Math.max(0, order.totalAmountDZD - totalPaid);
+          return {
+            alreadySynced: true as const,
+            remainingDZD,
+            isFullyPaid: remainingDZD === 0 && order.totalAmountDZD > 0,
+          };
+        }
+      }
+
       await tx.orderPayment.create({
         data: {
           orderId,
@@ -970,6 +999,25 @@ export async function registerOrderPayment(
 
       return { remainingDZD, isFullyPaid };
     });
+
+    if ("error" in txOutcome && txOutcome.error) {
+      return { success: false, error: txOutcome.error };
+    }
+    if ("alreadySynced" in txOutcome && txOutcome.alreadySynced) {
+      return {
+        success: true,
+        data: {
+          remainingDZD: txOutcome.remainingDZD,
+          isFullyPaid: txOutcome.isFullyPaid,
+        },
+        message: "Paiement déjà synchronisé.",
+      };
+    }
+    const result = {
+      remainingDZD: txOutcome.remainingDZD!,
+      isFullyPaid: txOutcome.isFullyPaid!,
+    };
+    const order = orderMeta;
 
     revalidatePath("/pro");
     revalidatePath("/pro/pos");
@@ -1163,8 +1211,8 @@ export async function closeAndFreeTable(
       }
 
       if (order.customerId && order.totalAmountDZD > 0) {
-        await tx.customer.update({
-          where: { id: order.customerId },
+        await tx.customer.updateMany({
+          where: { id: order.customerId, restaurantId: order.restaurantId },
           data: {
             totalVisits: { increment: 1 },
             totalSpentDZD: { increment: order.totalAmountDZD },
@@ -1289,8 +1337,7 @@ export async function generateDailyZReport(
     const ctx = await requireTenantAccess(restaurantId, "view_finances");
 
     const now = new Date();
-    const todayStart = startOfDay(now);
-    const todayEnd = endOfDay(now);
+    const { dayStart: todayStart, dayEnd: todayEnd } = getAlgiersDayBounds(now);
 
     const zReport = await prisma.$transaction(async (tx) => {
       const existingZ = await tx.dailyCashRegister.findUnique({
@@ -1314,7 +1361,10 @@ export async function generateDailyZReport(
           restaurantId,
           status: { in: ["PAID", "COMPLETED"] },
           isNoShow: false,
-          updatedAt: { gte: todayStart, lte: todayEnd },
+          OR: [
+            { paidAt: { gte: todayStart, lte: todayEnd } },
+            { paidAt: null, updatedAt: { gte: todayStart, lte: todayEnd } },
+          ],
         },
         include: {
           payments: { where: { status: "COMPLETED" } },
@@ -1324,6 +1374,8 @@ export async function generateDailyZReport(
 
       let totalCashDZD = 0;
       let totalCardDZD = 0;
+      let totalCibDZD = 0;
+      let totalEdahabiaDZD = 0;
       let totalGoPointsDiscountDZD = 0;
 
       for (const ord of paidOrders) {
@@ -1332,8 +1384,24 @@ export async function generateDailyZReport(
           totalCashDZD += ord.totalAmountDZD;
         } else {
           for (const pay of ord.payments) {
-            if (pay.method === "EDAHABIA_CIB" || pay.method === "QR_CODE") {
+            if (pay.method === "CASH") {
+              totalCashDZD += pay.amountDZD;
+            } else if (pay.method === "CIB") {
+              totalCibDZD += pay.amountDZD;
               totalCardDZD += pay.amountDZD;
+            } else if (pay.method === "EDAHABIA") {
+              totalEdahabiaDZD += pay.amountDZD;
+              totalCardDZD += pay.amountDZD;
+            } else if (
+              pay.method === "EDAHABIA_CIB" ||
+              pay.method === "QR_CODE"
+            ) {
+              totalCardDZD += pay.amountDZD;
+            } else if (
+              pay.method === "GOPOINTS" ||
+              pay.method === "LOYALTY_POINTS"
+            ) {
+              totalGoPointsDiscountDZD += pay.amountDZD;
             } else {
               totalCashDZD += pay.amountDZD;
             }
@@ -1378,6 +1446,8 @@ export async function generateDailyZReport(
         update: {
           totalCashDZD,
           totalCardDZD,
+          totalCibDZD,
+          totalEdahabiaDZD,
           totalGoPointsDiscountDZD,
           totalOrdersCount,
           totalCoversCount,
@@ -1389,6 +1459,8 @@ export async function generateDailyZReport(
           date: todayStart,
           totalCashDZD,
           totalCardDZD,
+          totalCibDZD,
+          totalEdahabiaDZD,
           totalGoPointsDiscountDZD,
           totalOrdersCount,
           totalCoversCount,

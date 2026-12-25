@@ -1,3 +1,11 @@
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Politique de Confidentialité",
+  description:
+    "Politique de confidentialité et protection des données personnelles (Loi 18-07) sur GoResto Algérie.",
+};
+
 export default function PrivacyPage() {
   return (
     <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] py-12 px-4 sm:px-6 lg:px-8">

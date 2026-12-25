@@ -10,6 +10,7 @@ import { computeOrderTotals } from "@/modules/pos/calculations";
 import { loadPricingContext, priceOrderLine } from "@/modules/pos/pricing";
 import { formatTicketCode } from "@/lib/ticket";
 import { Prisma } from "@prisma/client";
+import { signHmacPayload, verifyHmacSignature } from "@/lib/security-guards";
 
 // ---------------------------------------------------------------------------
 // LISTE D'ATTENTE VIRTUELLE (public, via QR code sur la vitrine)
@@ -25,7 +26,7 @@ const JoinWaitlistSchema = z.object({
 
 export async function joinWaitlistAction(
   rawInput: z.infer<typeof JoinWaitlistSchema>
-): Promise<{ success: boolean; entryId?: string; error?: string }> {
+): Promise<{ success: boolean; entryId?: string; cancelToken?: string; error?: string }> {
   const parsed = JoinWaitlistSchema.safeParse(rawInput);
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? "Formulaire invalide." };
@@ -54,7 +55,11 @@ export async function joinWaitlistAction(
     },
   });
   if (existing) {
-    return { success: true, entryId: existing.id };
+    return {
+      success: true,
+      entryId: existing.id,
+      cancelToken: signHmacPayload(`waitlist:${input.restaurantId}:${existing.id}`),
+    };
   }
 
   // Garde-fou anti-spam : 60 groupes actifs maximum par restaurant
@@ -81,18 +86,34 @@ export async function joinWaitlistAction(
   });
 
   revalidatePath("/pro/waitlist");
-  return { success: true, entryId: entry.id };
+  return {
+    success: true,
+    entryId: entry.id,
+    cancelToken: signHmacPayload(`waitlist:${input.restaurantId}:${entry.id}`),
+  };
 }
 
 export async function cancelMyWaitlistEntryAction(
   restaurantId: string,
-  entryId: string
+  entryId: string,
+  cancelToken: string
 ): Promise<{ success: boolean }> {
-  const ids = z.object({ r: z.string().uuid(), e: z.string().uuid() }).safeParse({
-    r: restaurantId,
-    e: entryId,
-  });
+  const ids = z
+    .object({
+      r: z.string().uuid(),
+      e: z.string().uuid(),
+      t: z.string().min(10),
+    })
+    .safeParse({
+      r: restaurantId,
+      e: entryId,
+      t: cancelToken,
+    });
   if (!ids.success) return { success: false };
+
+  if (!verifyHmacSignature(`waitlist:${restaurantId}:${entryId}`, cancelToken)) {
+    return { success: false };
+  }
 
   await prisma.waitlistEntry.updateMany({
     where: { id: entryId, restaurantId, status: { in: ["WAITING", "NOTIFIED"] } },

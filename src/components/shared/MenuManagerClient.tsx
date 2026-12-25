@@ -79,7 +79,7 @@ export function MenuManagerClient({ categories }: MenuManagerClientProps) {
             className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
               selectedCategory === cat.id
                 ? "bg-[#D94E28] text-white shadow-xs"
-                : "bg-white border border-[#E5E7EB] text-[#242424] hover:bg-[#F3F4F6]"
+                : "bg-card border border-border text-foreground hover:bg-muted"
             }`}
           >
             {cat.nameFr} ({cat.items.length})
@@ -91,11 +91,11 @@ export function MenuManagerClient({ categories }: MenuManagerClientProps) {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-bold text-[#242424]">
+              <h2 className="text-lg font-bold text-foreground">
                 {activeCategoryData.nameFr}
               </h2>
               {activeCategoryData.nameAr && (
-                <p className="text-xs text-[#777777]" dir="rtl">
+                <p className="text-xs text-muted-foreground" dir="rtl">
                   {activeCategoryData.nameAr}
                 </p>
               )}
@@ -124,17 +124,17 @@ export function MenuManagerClient({ categories }: MenuManagerClientProps) {
                   }
                 });
               }}
-              className="bg-white border border-[#E5E7EB] p-5 rounded-2xl shadow-xs space-y-4"
+              className="bg-card border border-border p-5 rounded-2xl shadow-xs space-y-4"
             >
               <input type="hidden" name="categoryId" value={activeCategoryData.id} />
 
-              <h3 className="text-sm font-bold text-[#242424]">
+              <h3 className="text-sm font-bold text-foreground">
                 Ajouter un plat dans &quot;{activeCategoryData.nameFr}&quot;
               </h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#242424] mb-1">
+                  <label className="block text-xs font-semibold text-foreground mb-1">
                     Nom du plat (Français) *
                   </label>
                   <input
@@ -142,12 +142,12 @@ export function MenuManagerClient({ categories }: MenuManagerClientProps) {
                     name="nameFr"
                     required
                     placeholder="Ex: Bourek aux crevettes"
-                    className="w-full text-xs px-3 py-2 border border-[#E5E7EB] rounded-lg focus:outline-none focus:border-[#D94E28]"
+                    className="w-full text-xs px-3 py-2 bg-background text-foreground border border-border rounded-lg focus:outline-none focus:border-[#D94E28]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#242424] mb-1">
+                  <label className="block text-xs font-semibold text-foreground mb-1">
                     Nom du plat (Arabe - optionnel)
                   </label>
                   <input
@@ -155,14 +155,14 @@ export function MenuManagerClient({ categories }: MenuManagerClientProps) {
                     name="nameAr"
                     dir="rtl"
                     placeholder="بوراك بالجمبري"
-                    className="w-full text-xs px-3 py-2 border border-[#E5E7EB] rounded-lg focus:outline-none focus:border-[#D94E28]"
+                    className="w-full text-xs px-3 py-2 bg-background text-foreground border border-border rounded-lg focus:outline-none focus:border-[#D94E28]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#242424] mb-1">
+                  <label className="block text-xs font-semibold text-foreground mb-1">
                     Prix en Dinar Algérien (DA) *
                   </label>
                   <input
@@ -171,19 +171,19 @@ export function MenuManagerClient({ categories }: MenuManagerClientProps) {
                     required
                     min="50"
                     placeholder="Ex: 1200"
-                    className="w-full text-xs px-3 py-2 border border-[#E5E7EB] rounded-lg focus:outline-none focus:border-[#D94E28]"
+                    className="w-full text-xs px-3 py-2 bg-background text-foreground border border-border rounded-lg focus:outline-none focus:border-[#D94E28]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#242424] mb-1">
+                  <label className="block text-xs font-semibold text-foreground mb-1">
                     Description ou ingrédients
                   </label>
                   <input
                     type="text"
                     name="description"
                     placeholder="Description courte..."
-                    className="w-full text-xs px-3 py-2 border border-[#E5E7EB] rounded-lg focus:outline-none focus:border-[#D94E28]"
+                    className="w-full text-xs px-3 py-2 bg-background text-foreground border border-border rounded-lg focus:outline-none focus:border-[#D94E28]"
                   />
                 </div>
               </div>
@@ -192,7 +192,7 @@ export function MenuManagerClient({ categories }: MenuManagerClientProps) {
                 <button
                   type="button"
                   onClick={() => setShowAddForm(false)}
-                  className="px-3 py-1.5 text-xs text-[#777777] hover:bg-[#F3F4F6] rounded-lg"
+                  className="px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted rounded-lg"
                 >
                   Annuler
                 </button>
@@ -209,7 +209,7 @@ export function MenuManagerClient({ categories }: MenuManagerClientProps) {
 
           {/* Grille des plats de la catégorie */}
           {activeCategoryData.items.length === 0 ? (
-            <div className="p-8 text-center bg-white border border-[#E5E7EB] rounded-2xl text-xs text-[#777777]">
+            <div className="p-8 text-center bg-card border border-border rounded-2xl text-xs text-muted-foreground">
               Aucun plat dans cette catégorie. Cliquez sur &quot;Nouveau Plat&quot; pour en ajouter un.
             </div>
           ) : (
@@ -217,15 +217,15 @@ export function MenuManagerClient({ categories }: MenuManagerClientProps) {
               {activeCategoryData.items.map((item) => (
                 <div
                   key={item.id}
-                  className={`p-4 rounded-xl border bg-white flex items-center justify-between gap-4 transition-opacity ${
+                  className={`p-4 rounded-xl border bg-card flex items-center justify-between gap-4 transition-opacity ${
                     item.isAvailable
-                      ? "border-[#E5E7EB]"
-                      : "border-gray-200 opacity-60 bg-gray-50"
+                      ? "border-border"
+                      : "border-border opacity-60 bg-muted/50"
                   }`}
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-sm text-[#242424] truncate">
+                      <span className="font-bold text-sm text-foreground truncate">
                         {item.nameFr}
                       </span>
                       <span className="text-xs font-bold text-[#D94E28] whitespace-nowrap">

@@ -89,6 +89,23 @@ const ORDER_TYPE_LABELS: Record<OrderType, string> = {
   DELIVERY: "Livraison",
 };
 
+function createOfflineStatusMutation(
+  restaurantId: string,
+  itemId: string,
+  status: OrderItemStatus
+) {
+  return {
+    clientMutationId:
+      typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random()}`,
+    restaurantId,
+    type: "UPDATE_ITEM_STATUS" as const,
+    payload: { itemId, status },
+    createdAt: Date.now(),
+  };
+}
+
 export function KdsBoardClient({
   restaurantId,
   restaurantName,
@@ -190,16 +207,9 @@ export function KdsBoardClient({
     );
 
     if (!offlineSync.isOnline) {
-      enqueueOfflineMutation({
-        clientMutationId:
-          typeof crypto !== "undefined" && crypto.randomUUID
-            ? crypto.randomUUID()
-            : `${Date.now()}-${Math.random()}`,
-        restaurantId,
-        type: "UPDATE_ITEM_STATUS",
-        payload: { itemId, status: nextStatus },
-        createdAt: Date.now(),
-      });
+      enqueueOfflineMutation(
+        createOfflineStatusMutation(restaurantId, itemId, nextStatus)
+      );
       return;
     }
 

@@ -35,9 +35,24 @@ export async function batchComputeReliabilityProfiles(
     throw new Error("Accès refusé : privilèges restaurateur requis.");
   }
 
-  const uniqueRawPhones = Array.from(new Set(guestPhones.filter(Boolean)));
+  const uniqueRawPhones = Array.from(new Set(guestPhones.filter(Boolean))).slice(
+    0,
+    100
+  );
   if (uniqueRawPhones.length === 0) {
     return {};
+  }
+
+  let allowedRestaurantIds: string[] | null = null;
+  if (session.user.role !== "SUPER_ADMIN") {
+    const memberships = await prisma.restaurantMember.findMany({
+      where: { userId: session.user.id },
+      select: { restaurantId: true },
+    });
+    allowedRestaurantIds = memberships.map((m) => m.restaurantId);
+    if (allowedRestaurantIds.length === 0) {
+      return {};
+    }
   }
 
   const normalizedToRaw = new Map<string, Set<string>>();
@@ -58,6 +73,7 @@ export async function batchComputeReliabilityProfiles(
 
   const historicalRows = await prisma.reservation.findMany({
     where: {
+      ...(allowedRestaurantIds ? { restaurantId: { in: allowedRestaurantIds } } : {}),
       guestPhone: { in: Array.from(queryPhones) },
       status: {
         in: ["COMPLETED", "SEATED", "NO_SHOW", "CANCELLED_BY_CUSTOMER"],

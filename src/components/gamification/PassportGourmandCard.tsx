@@ -63,7 +63,7 @@ export function PassportGourmandCard({
   const stampsCount = passport?.stampsCount ?? 0;
   const progressPct = Math.min(100, Math.round((stampsCount / 12) * 100));
   const currentRankObj =
-    RANK_TARGETS.slice().reverse().find((r) => stampsCount >= r.min) ?? RANK_TARGETS[0];
+    RANK_TARGETS.findLast((r) => stampsCount >= r.min) ?? RANK_TARGETS[0];
 
   const handleSync = () => {
     setMsg(null);

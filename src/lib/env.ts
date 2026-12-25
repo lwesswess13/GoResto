@@ -46,6 +46,21 @@ const EnvSchema = z
       ),
     AUTH_URL: z.string().url().optional(),
     NEXT_PUBLIC_APP_URL: z.string().url().optional(),
+    SUPABASE_URL: z
+      .string()
+      .url("SUPABASE_URL doit être une URL valide.")
+      .optional()
+      .refine(
+        (url) => !isProd || Boolean(url && url.trim().length > 0),
+        "SUPABASE_URL est obligatoire en production."
+      ),
+    SUPABASE_SERVICE_ROLE_KEY: z
+      .string()
+      .optional()
+      .refine(
+        (key) => !isProd || Boolean(key && key.trim().length > 0),
+        "SUPABASE_SERVICE_ROLE_KEY est obligatoire en production."
+      ),
     GEMINI_API_KEY: z.string().optional(),
     OPENAI_API_KEY: z.string().optional(),
   })

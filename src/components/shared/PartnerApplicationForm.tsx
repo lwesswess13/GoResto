@@ -21,7 +21,13 @@ interface CommuneItem {
   wilayaCode: string;
 }
 
-export function PartnerApplicationForm({ communes }: { communes: CommuneItem[] }) {
+export function PartnerApplicationForm({
+  communes,
+  kybUploadToken,
+}: {
+  communes: CommuneItem[];
+  kybUploadToken: string;
+}) {
   const [idCardUrl, setIdCardUrl] = useState("");
   const [tradeRegisterUrl, setTradeRegisterUrl] = useState("");
   const [uploadingId, setUploadingId] = useState(false);
@@ -33,6 +39,7 @@ export function PartnerApplicationForm({ communes }: { communes: CommuneItem[] }
     const formData = new FormData();
     formData.append("file", file);
     formData.append("scope", "kyb");
+    formData.append("kybToken", kybUploadToken);
 
     if (type === "ID") setUploadingId(true);
     if (type === "RC") setUploadingRc(true);
@@ -171,6 +178,7 @@ export function PartnerApplicationForm({ communes }: { communes: CommuneItem[] }
                 name="password"
                 required
                 minLength={8}
+                autoComplete="new-password"
                 placeholder="••••••••••••"
                 className="w-full px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--input-bg)] font-mono"
               />

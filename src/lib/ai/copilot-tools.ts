@@ -138,7 +138,7 @@ export async function getMenuProfitabilityStats(
     };
   });
 
-  const sorted = [...enriched].sort((a, b) => b.revenueDZD - a.revenueDZD);
+  const sorted = enriched.toSorted((a, b) => b.revenueDZD - a.revenueDZD);
 
   const matrix: Record<MenuDishStat["bcgCategory"], MenuDishStat[]> = {
     STAR: sorted.filter((d) => d.bcgCategory === "STAR"),

@@ -26,23 +26,23 @@ export function AdminRestaurantFilterClient({
   };
 
   return (
-    <div className="bg-white border border-[#E5E7EB] p-4 rounded-2xl shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4">
+    <div className="bg-card border border-border p-4 rounded-2xl shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4">
       {/* Recherche textuelle */}
       <div className="flex items-center gap-2.5 w-full sm:w-80">
-        <Search className="h-4 w-4 text-[#777777] shrink-0" />
+        <Search className="h-4 w-4 text-muted-foreground shrink-0" />
         <input
           type="text"
           defaultValue={currentSearch}
           placeholder="Rechercher par nom ou téléphone..."
           onChange={(e) => handleFilterChange("q", e.target.value)}
-          className="text-xs px-3 py-1.5 border border-[#E5E7EB] rounded-lg bg-[#F9FAFB] text-[#242424] focus:outline-none focus:border-[#D94E28] w-full"
+          className="text-xs px-3 py-1.5 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:border-[#D94E28] w-full"
         />
       </div>
 
       {/* Filtre par statut */}
       <div className="flex items-center gap-2.5 w-full sm:w-auto">
-        <Filter className="h-4 w-4 text-[#777777] shrink-0" />
-        <label className="text-xs font-semibold text-[#242424] shrink-0">
+        <Filter className="h-4 w-4 text-muted-foreground shrink-0" />
+        <label className="text-xs font-semibold text-foreground shrink-0">
           Statut :
         </label>
         <select

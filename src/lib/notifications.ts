@@ -86,16 +86,18 @@ export async function sendReservationConfirmationSMS(
     `Réf: ${payload.referenceCode}. Pass QR & Suivi cuisine : ${passUrl} | Tél resto : ${payload.restaurantPhone}`;
 
   try {
-    console.log("==========================================================");
-    console.log(`[GATEWAY SMS/WHATSAPP DZ -> OPÉRATEUR : ${operator}]`);
-    console.log(`Destinataire : ${normalizedPhone}`);
-    console.log(`Message      : ${messagePreview}`);
-    console.log("==========================================================");
+    if (process.env.NODE_ENV !== "production") {
+      console.log("==========================================================");
+      console.log(`[GATEWAY SMS/WHATSAPP DZ -> OPÉRATEUR : ${operator}]`);
+      console.log(`Destinataire : ${normalizedPhone}`);
+      console.log(`Message      : ${messagePreview}`);
+      console.log("==========================================================");
 
-    if (payload.customerEmail) {
-      console.log(
-        `[EMAIL TRANSACTIONNEL GoResto] Envoyé à ${payload.customerEmail} (Réf: ${payload.referenceCode})`
-      );
+      if (payload.customerEmail) {
+        console.log(
+          `[EMAIL TRANSACTIONNEL GoResto] Envoyé à ${payload.customerEmail} (Réf: ${payload.referenceCode})`
+        );
+      }
     }
 
     return {
@@ -145,11 +147,13 @@ export async function sendPostMealReviewInviteSMS(
     `En tant que client vérifié (Réf ${payload.referenceCode}), partagez votre note sur la cuisine et le service : ${reviewUrl}`;
 
   try {
-    console.log("==========================================================");
-    console.log(`[GATEWAY POST-REPAS (+2H) -> OPÉRATEUR : ${operator}]`);
-    console.log(`Destinataire : ${normalizedPhone}`);
-    console.log(`Message      : ${messagePreview}`);
-    console.log("==========================================================");
+    if (process.env.NODE_ENV !== "production") {
+      console.log("==========================================================");
+      console.log(`[GATEWAY POST-REPAS (+2H) -> OPÉRATEUR : ${operator}]`);
+      console.log(`Destinataire : ${normalizedPhone}`);
+      console.log(`Message      : ${messagePreview}`);
+      console.log("==========================================================");
+    }
 
     return {
       success: true,
@@ -191,13 +195,15 @@ export async function sendReservationCancellation(
   const operator = detectAlgerianOperator(normalizedPhone);
 
   try {
-    console.log("==========================================================");
-    console.log(`[SMS ANNULATION GoResto -> OPÉRATEUR : ${operator}]`);
-    console.log(`Destinataire : ${normalizedPhone}`);
-    console.log(
-      `Votre réservation ${payload.referenceCode} chez ${payload.restaurantName} pour le ${payload.reservationDate} à ${payload.timeSlot} a bien été annulée.`
-    );
-    console.log("==========================================================");
+    if (process.env.NODE_ENV !== "production") {
+      console.log("==========================================================");
+      console.log(`[SMS ANNULATION GoResto -> OPÉRATEUR : ${operator}]`);
+      console.log(`Destinataire : ${normalizedPhone}`);
+      console.log(
+        `Votre réservation ${payload.referenceCode} chez ${payload.restaurantName} pour le ${payload.reservationDate} à ${payload.timeSlot} a bien été annulée.`
+      );
+      console.log("==========================================================");
+    }
 
     return { success: true };
   } catch (error) {

@@ -43,10 +43,11 @@ function LoginFormInternal({ callbackUrl: propCallbackUrl }: LoginFormProps) {
         }
       } else {
         if (callbackUrl && callbackUrl !== "/") {
-          window.location.href = callbackUrl;
+          router.push(callbackUrl);
         } else {
-          window.location.href = "/login";
+          router.push("/login");
         }
+        router.refresh();
       }
     });
   };
@@ -85,6 +86,7 @@ function LoginFormInternal({ callbackUrl: propCallbackUrl }: LoginFormProps) {
           <input
             type="password"
             required
+            autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="••••••••"

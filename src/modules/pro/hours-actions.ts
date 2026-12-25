@@ -3,6 +3,7 @@
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireTenantAccess } from "@/lib/rbac";
 
 export type HoursActionResult = {
   success: boolean;
@@ -28,20 +29,22 @@ export async function updateRestaurantHours(
       return { success: false, error: "Non authentifié." };
     }
 
+    const ctx = await requireTenantAccess(restaurantId);
+    if (
+      ctx.memberRole !== "OWNER" &&
+      ctx.memberRole !== "MANAGER" &&
+      ctx.memberRole !== "SUPER_ADMIN"
+    ) {
+      return { success: false, error: "Accès réservé au propriétaire ou gérant." };
+    }
+
     const restaurant = await prisma.restaurant.findUnique({
       where: { id: restaurantId },
-      include: {
-        members: { where: { userId: session.user.id } },
-      },
+      select: { id: true, slug: true },
     });
 
     if (!restaurant) {
       return { success: false, error: "Restaurant introuvable." };
-    }
-
-    const userRole = session.user.role;
-    if (userRole !== "SUPER_ADMIN" && restaurant.members.length === 0) {
-      return { success: false, error: "Accès refusé pour cet établissement." };
     }
 
     if (defaultCapacity < 5 || defaultCapacity > 1000) {

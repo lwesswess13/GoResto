@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { readFile } from "fs/promises";
 import path from "path";
 import { auth } from "@/lib/auth";
+import { downloadPrivateKybDocument } from "@/lib/supabase-storage";
 
 const MIME_BY_EXT: Record<string, string> = {
   ".jpg": "image/jpeg",
@@ -41,15 +41,9 @@ export async function GET(
       return NextResponse.json({ error: "Type de fichier non autorisé." }, { status: 400 });
     }
 
-    const kybDir = path.resolve(process.cwd(), "storage", "kyb");
-    const resolvedPath = path.resolve(kybDir, safeName);
-    if (!resolvedPath.startsWith(kybDir + path.sep)) {
-      return NextResponse.json({ error: "Chemin interdit." }, { status: 403 });
-    }
+    const fileBuffer = await downloadPrivateKybDocument(safeName);
 
-    const fileBuffer = await readFile(resolvedPath);
-
-    return new NextResponse(fileBuffer, {
+    return new NextResponse(new Uint8Array(fileBuffer), {
       status: 200,
       headers: {
         "Content-Type": contentType,

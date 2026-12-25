@@ -22,6 +22,9 @@ const TableActionSchema = z.object({
   note: z.string().max(250).optional(),
 });
 
+import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import { getRequestMeta } from "@/lib/security-guards";
+
 const SubmitTableMenuOrderSchema = z.object({
   qrToken: z.string().min(6).max(64),
   sessionPin: z.string().regex(/^\d{4}$/).optional().or(z.literal("")),
@@ -49,6 +52,11 @@ async function resolveTableByQrToken(
   }
 
   if (table.activeSessionPin && table.activeSessionPin !== (sessionPin ?? "")) {
+    const meta = await getRequestMeta();
+    const rl = checkRateLimit(`table-pin:${table.id}:${meta.ipAddress}`, RATE_LIMITS.AUTH);
+    if (!rl.allowed) {
+      throw new Error("Trop de tentatives de code PIN. Veuillez patienter quelques minutes.");
+    }
     throw new Error("Code PIN de table requis ou incorrect.");
   }
 
@@ -76,6 +84,16 @@ export async function seatCustomerAction(
       });
       if (!table || table.restaurantId !== restaurantId) {
         throw new Error("Table introuvable pour cet établissement.");
+      }
+
+      if (customerId) {
+        const customerRecord = await tx.customer.findFirst({
+          where: { id: customerId, restaurantId },
+          select: { id: true },
+        });
+        if (!customerRecord) {
+          throw new Error("Client introuvable pour cet établissement.");
+        }
       }
 
       await tx.diningTable.update({

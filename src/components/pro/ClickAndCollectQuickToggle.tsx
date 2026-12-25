@@ -41,13 +41,20 @@ export function ClickAndCollectQuickToggle({
   } | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  useEffect(() => {
-    setHasClickAndCollect(initialHasClickAndCollect);
-  }, [initialHasClickAndCollect]);
+  const [prevInitialHasClickAndCollect, setPrevInitialHasClickAndCollect] =
+    useState(initialHasClickAndCollect);
+  const [prevInitialIsTakeawayPaused, setPrevInitialIsTakeawayPaused] =
+    useState(initialIsTakeawayPaused);
 
-  useEffect(() => {
+  if (prevInitialHasClickAndCollect !== initialHasClickAndCollect) {
+    setPrevInitialHasClickAndCollect(initialHasClickAndCollect);
+    setHasClickAndCollect(initialHasClickAndCollect);
+  }
+
+  if (prevInitialIsTakeawayPaused !== initialIsTakeawayPaused) {
+    setPrevInitialIsTakeawayPaused(initialIsTakeawayPaused);
     setIsTakeawayPaused(initialIsTakeawayPaused);
-  }, [initialIsTakeawayPaused]);
+  }
 
   useEffect(() => {
     if (!toast) return;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, Volume2, VolumeX } from "lucide-react";
 
 interface LiveSyncListenerProps {
@@ -13,9 +13,14 @@ export function LiveSyncListener({ restaurantId, onNewBooking }: LiveSyncListene
   const [soundEnabled, setSoundEnabled] = useState(true);
   const lastSyncRef = useRef<string>(new Date().toISOString());
   const audioContextRef = useRef<AudioContext | null>(null);
+  const onNewBookingRef = useRef(onNewBooking);
+
+  useEffect(() => {
+    onNewBookingRef.current = onNewBooking;
+  }, [onNewBooking]);
 
   // Synthèse d'une sonnerie élégante (Bip type caisse / restaurant)
-  const playAlertSound = () => {
+  const playAlertSound = useCallback(() => {
     if (!soundEnabled || typeof window === "undefined") return;
     try {
       const AudioCtx =
@@ -46,7 +51,7 @@ export function LiveSyncListener({ restaurantId, onNewBooking }: LiveSyncListene
     } catch (e) {
       console.warn("Audio non débloqué par le navigateur", e);
     }
-  };
+  }, [soundEnabled]);
 
   useEffect(() => {
     const interval = setInterval(async () => {
@@ -61,7 +66,7 @@ export function LiveSyncListener({ restaurantId, onNewBooking }: LiveSyncListene
         if (data.hasNew) {
           setUnreadCount((prev) => prev + data.bookings.length);
           playAlertSound();
-          if (onNewBooking) onNewBooking();
+          onNewBookingRef.current?.();
         }
       } catch (err) {
         console.error("Erreur polling sync", err);
@@ -69,7 +74,7 @@ export function LiveSyncListener({ restaurantId, onNewBooking }: LiveSyncListene
     }, 4000);
 
     return () => clearInterval(interval);
-  }, [restaurantId, soundEnabled]);
+  }, [restaurantId, playAlertSound]);
 
   return (
     <div className="flex items-center gap-3">

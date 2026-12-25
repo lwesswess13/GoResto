@@ -102,17 +102,17 @@ export default async function ReservationDetailPage({
           </p>
         </div>
 
-        <div className="bg-white border border-[#E5E7EB] rounded-2xl p-6 shadow-xs space-y-6">
-          <div className="flex items-center justify-between pb-4 border-b border-[#E5E7EB]">
+        <div className="bg-card border border-border rounded-2xl p-6 shadow-xs space-y-6">
+          <div className="flex items-center justify-between pb-4 border-b border-border">
             <div>
-              <span className="text-[11px] font-semibold text-[#777777] uppercase tracking-wider block">
+              <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
                 Numéro de référence
               </span>
               <span className="text-xl font-bold font-mono text-[#D94E28]">
                 {reservation.referenceNumber}
               </span>
             </div>
-            <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
+            <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
               {reservation.status}
             </span>
           </div>
@@ -126,48 +126,48 @@ export default async function ReservationDetailPage({
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-            <div className="flex items-start gap-3 p-3 bg-[#F9FAFB] rounded-xl border border-[#E5E7EB]">
+            <div className="flex items-start gap-3 p-3 bg-muted/50 rounded-xl border border-border">
               <CalendarDays className="h-4 w-4 text-[#D94E28] shrink-0 mt-0.5" />
               <div>
-                <span className="text-[#777777] block">Date</span>
-                <span className="font-bold text-[#242424] capitalize">
+                <span className="text-muted-foreground block">Date</span>
+                <span className="font-bold text-foreground capitalize">
                   {formattedDate}
                 </span>
               </div>
             </div>
 
-            <div className="flex items-start gap-3 p-3 bg-[#F9FAFB] rounded-xl border border-[#E5E7EB]">
+            <div className="flex items-start gap-3 p-3 bg-muted/50 rounded-xl border border-border">
               <Clock className="h-4 w-4 text-[#D94E28] shrink-0 mt-0.5" />
               <div>
-                <span className="text-[#777777] block">Heure</span>
-                <span className="font-bold text-[#242424]">
+                <span className="text-muted-foreground block">Heure</span>
+                <span className="font-bold text-foreground">
                   {reservation.time}
                 </span>
               </div>
             </div>
 
-            <div className="flex items-start gap-3 p-3 bg-[#F9FAFB] rounded-xl border border-[#E5E7EB]">
+            <div className="flex items-start gap-3 p-3 bg-muted/50 rounded-xl border border-border">
               <Users className="h-4 w-4 text-[#D94E28] shrink-0 mt-0.5" />
               <div>
-                <span className="text-[#777777] block">Nombre de convives</span>
-                <span className="font-bold text-[#242424]">
+                <span className="text-muted-foreground block">Nombre de convives</span>
+                <span className="font-bold text-foreground">
                   {reservation.covers} personnes
                 </span>
               </div>
             </div>
 
-            <div className="flex items-start gap-3 p-3 bg-[#F9FAFB] rounded-xl border border-[#E5E7EB]">
+            <div className="flex items-start gap-3 p-3 bg-muted/50 rounded-xl border border-border">
               <UtensilsCrossed className="h-4 w-4 text-[#D94E28] shrink-0 mt-0.5" />
               <div>
-                <span className="text-[#777777] block">Établissement</span>
-                <span className="font-bold text-[#242424]">
+                <span className="text-muted-foreground block">Établissement</span>
+                <span className="font-bold text-foreground">
                   {restaurant.name}
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="space-y-2 pt-2 border-t border-[#E5E7EB] text-xs text-[#777777]">
+          <div className="space-y-2 pt-2 border-t border-border text-xs text-muted-foreground">
             <div className="flex items-center gap-2">
               <MapPin className="h-3.5 w-3.5 text-[#D94E28] shrink-0" />
               <span>
@@ -176,7 +176,7 @@ export default async function ReservationDetailPage({
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <Phone className="h-3.5 w-3.5 text-[#777777] shrink-0" />
+              <Phone className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
               <span>Téléphone du restaurant : {restaurant.phone}</span>
             </div>
           </div>
@@ -185,7 +185,7 @@ export default async function ReservationDetailPage({
         <div className="flex justify-center gap-4 pt-2">
           <Link
             href={`/restaurant/${restaurant.slug}`}
-            className="px-5 py-2.5 bg-white border border-[#E5E7EB] hover:bg-[#F9FAFB] text-xs font-semibold rounded-xl text-[#242424] transition-colors"
+            className="px-5 py-2.5 bg-card border border-border hover:bg-muted text-xs font-semibold rounded-xl text-foreground transition-colors"
           >
             Retour au restaurant
           </Link>

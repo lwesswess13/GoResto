@@ -1,3 +1,10 @@
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Conditions Générales d'Utilisation",
+  description: "Conditions Générales d'Utilisation de la plateforme GoResto Algérie.",
+};
+
 export default function CGUPage() {
   return (
     <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] py-12 px-4 sm:px-6 lg:px-8">

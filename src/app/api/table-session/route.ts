@@ -1,8 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { TableOrderStatus } from "@prisma/client";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import { getRequestMeta } from "@/lib/security-guards";
 
 export const dynamic = "force-dynamic";
+
+const TableSessionQuerySchema = z.object({
+  qrToken: z.string().trim().min(4, "qrToken requis.").max(64, "qrToken invalide."),
+});
 
 const ACTIVE_ORDER_STATUSES: TableOrderStatus[] = [
   "DRAFT",
@@ -17,15 +24,25 @@ const ACTIVE_ORDER_STATUSES: TableOrderStatus[] = [
 
 export async function GET(req: NextRequest) {
   try {
-    const { searchParams } = new URL(req.url);
-    const qrToken = searchParams.get("qrToken");
+    const meta = await getRequestMeta();
+    const rl = checkRateLimit(`table-session:${meta.ipAddress}`, RATE_LIMITS.POS_MUTATION);
+    if (!rl.allowed) {
+      return NextResponse.json({ error: "Trop de requêtes." }, { status: 429 });
+    }
 
-    if (!qrToken) {
+    const { searchParams } = new URL(req.url);
+    const parsed = TableSessionQuerySchema.safeParse({
+      qrToken: searchParams.get("qrToken") ?? "",
+    });
+
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: "qrToken requis." },
+        { error: parsed.error.issues[0]?.message ?? "qrToken requis." },
         { status: 400 }
       );
     }
+
+    const { qrToken } = parsed.data;
 
     const table = await prisma.diningTable.findUnique({
       where: { qrToken },

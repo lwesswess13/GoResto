@@ -26,6 +26,7 @@ export default async function KitchenDisplaySystemPage() {
   }
 
   const activeOrders = await prisma.tableOrder.findMany({
+    take: 100,
     where: {
       restaurantId: membership.restaurantId,
       status: {

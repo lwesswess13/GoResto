@@ -80,7 +80,7 @@ export const proxy = auth((req) => {
   const isLoggedIn = !!req.auth;
   const userRole = req.auth?.user?.role;
 
-  const isProRoute = pathname.startsWith("/pro");
+  const isProRoute = pathname.startsWith("/pro") || pathname.startsWith("/dashboard");
   const isAdminRoute = pathname.startsWith("/admin");
   const isAccountRoute = pathname.startsWith("/account");
 

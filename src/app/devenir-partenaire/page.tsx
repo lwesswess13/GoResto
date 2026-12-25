@@ -1,7 +1,15 @@
+import type { Metadata } from "next";
 import prisma from "@/lib/prisma";
 import { PartnerApplicationForm } from "@/components/shared/PartnerApplicationForm";
 import { ALGIERS_WILAYA_CODE } from "@/lib/algiers";
+import { createKybUploadToken } from "@/lib/security-guards";
 import { ShieldCheck, FileText, CheckCircle2, Store, AlertTriangle } from "lucide-react";
+
+export const metadata: Metadata = {
+  title: "Devenir partenaire restaurateur à Alger",
+  description:
+    "Inscrivez votre restaurant sur GoResto Alger : gestion des réservations en direct, plan de salle, POS et visibilité locale.",
+};
 
 export const dynamic = "force-dynamic";
 
@@ -80,6 +88,7 @@ export default async function PartnerRegisterPage() {
 
         {/* Formulaire complet */}
         <PartnerApplicationForm
+          kybUploadToken={createKybUploadToken()}
           communes={communes.map((c) => ({
             id: c.id,
             nameFr: c.nameFr,

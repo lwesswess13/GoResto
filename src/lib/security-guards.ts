@@ -288,6 +288,34 @@ export function verifyHmacSignature(
 }
 
 /**
+ * Génère un jeton HMAC-SHA256 à durée limitée pour autoriser le téléversement
+ * de pièces KYB depuis le formulaire public d'inscription partenaire.
+ */
+export function createKybUploadToken(ttlMs = 2 * 60 * 60 * 1000): string {
+  const expiresAt = Date.now() + ttlMs;
+  const payload = `kyb:${expiresAt}`;
+  const sig = signHmacPayload(payload);
+  return `${expiresAt}.${sig}`;
+}
+
+/**
+ * Vérifie un jeton temporaire de téléversement KYB.
+ */
+export function verifyKybUploadToken(
+  token: string | null | undefined
+): boolean {
+  if (!token) return false;
+  const parts = token.trim().split(".");
+  if (parts.length !== 2) return false;
+  const [expiresAtStr, signature] = parts;
+  const expiresAt = Number(expiresAtStr);
+  if (!Number.isFinite(expiresAt) || Date.now() > expiresAt) {
+    return false;
+  }
+  return verifyHmacSignature(`kyb:${expiresAtStr}`, signature);
+}
+
+/**
  * Valide qu'une URL de redirection est strictement interne (anti Open Redirect).
  */
 export function isSafeInternalRedirect(target: string | null | undefined): boolean {

@@ -56,47 +56,47 @@ async function AccountContent() {
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-      <div className="md:col-span-1 bg-white border border-[#E5E7EB] rounded-2xl p-6 shadow-xs space-y-6">
-        <div className="flex items-center gap-3 pb-4 border-b border-[#E5E7EB]">
+      <div className="md:col-span-1 bg-card border border-border rounded-2xl p-6 shadow-xs space-y-6">
+        <div className="flex items-center gap-3 pb-4 border-b border-border">
           <div className="p-3 bg-[#D94E28]/10 text-[#D94E28] rounded-xl">
             <User className="h-6 w-6" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-base font-bold text-[#242424] truncate">
+            <h2 className="text-base font-bold text-foreground truncate">
               {user.name ?? "Client GoResto"}
             </h2>
-            <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full inline-flex items-center gap-1 mt-0.5">
+            <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full inline-flex items-center gap-1 mt-0.5">
               <ShieldCheck className="h-3 w-3" />
               Compte Vérifié
             </span>
           </div>
         </div>
 
-        <div className="space-y-3 text-xs text-[#777777]">
+        <div className="space-y-3 text-xs text-muted-foreground">
           <div className="flex items-center gap-2">
-            <Mail className="h-3.5 w-3.5 text-[#777777] shrink-0" />
+            <Mail className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
             <span className="truncate">{user.email ?? "Non renseigné"}</span>
           </div>
           <div className="flex items-center gap-2">
-            <Phone className="h-3.5 w-3.5 text-[#777777] shrink-0" />
+            <Phone className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
             <span>{user.phone ?? "Non renseigné"}</span>
           </div>
         </div>
 
-        <div className="pt-4 border-t border-[#E5E7EB] grid grid-cols-2 gap-2 text-center">
-          <div className="p-2 bg-[#F9FAFB] rounded-xl border border-[#E5E7EB]">
-            <span className="text-lg font-bold text-[#242424]">
+        <div className="pt-4 border-t border-border grid grid-cols-2 gap-2 text-center">
+          <div className="p-2 bg-muted/50 rounded-xl border border-border">
+            <span className="text-lg font-bold text-foreground">
               {user._count.reservations}
             </span>
-            <span className="block text-[10px] text-[#777777]">
+            <span className="block text-[10px] text-muted-foreground">
               Réservations
             </span>
           </div>
-          <div className="p-2 bg-[#F9FAFB] rounded-xl border border-[#E5E7EB]">
-            <span className="text-lg font-bold text-[#242424]">
+          <div className="p-2 bg-muted/50 rounded-xl border border-border">
+            <span className="text-lg font-bold text-foreground">
               {user._count.reviews}
             </span>
-            <span className="block text-[10px] text-[#777777]">
+            <span className="block text-[10px] text-muted-foreground">
               Avis Déposés
             </span>
           </div>
@@ -104,11 +104,11 @@ async function AccountContent() {
       </div>
 
       <div className="md:col-span-2 space-y-6">
-        <div className="bg-white border border-[#E5E7EB] rounded-2xl shadow-xs overflow-hidden">
-          <div className="p-5 border-b border-[#E5E7EB] flex items-center justify-between">
+        <div className="bg-card border border-border rounded-2xl shadow-xs overflow-hidden">
+          <div className="p-5 border-b border-border flex items-center justify-between">
             <div className="flex items-center gap-2">
               <CalendarDays className="h-4 w-4 text-[#D94E28]" />
-              <h2 className="text-sm font-bold text-[#242424]">
+              <h2 className="text-sm font-bold text-foreground">
                 Dernières Réservations
               </h2>
             </div>

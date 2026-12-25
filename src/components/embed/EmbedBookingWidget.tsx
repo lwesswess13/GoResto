@@ -72,10 +72,15 @@ export function EmbedBookingWidget({
 
   useEffect(() => {
     let active = true;
-    setLoadingSlots(true);
-    fetch(`/api/availability?restaurantId=${restaurantId}&date=${selectedDate}&covers=${covers}`)
-      .then((res) => (res.ok ? res.json() : { slots: [] }))
-      .then((data) => {
+    const loadSlots = async () => {
+      await Promise.resolve();
+      if (!active) return;
+      setLoadingSlots(true);
+      try {
+        const res = await fetch(
+          `/api/availability?restaurantId=${restaurantId}&date=${selectedDate}&covers=${covers}`
+        );
+        const data = res.ok ? await res.json() : { slots: [] };
         if (!active) return;
         const nextSlots: AvailabilitySlotItem[] = data.slots || [];
         setSlots(nextSlots);
@@ -90,13 +95,13 @@ export function EmbedBookingWidget({
           setSelectedPromoId(null);
           setSelectedDiscount(null);
         }
-      })
-      .catch(() => {
+      } catch {
         if (active) setSlots([]);
-      })
-      .finally(() => {
+      } finally {
         if (active) setLoadingSlots(false);
-      });
+      }
+    };
+    void loadSlots();
 
     return () => {
       active = false;

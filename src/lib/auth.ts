@@ -8,6 +8,7 @@ import { logAuditEvent } from "@/modules/audit/audit-logger";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(prisma),
+  trustHost: true,
   session: {
     strategy: "jwt",
     maxAge: 7 * 24 * 60 * 60, // 7 jours
@@ -70,11 +71,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
+      const ROLE_REFRESH_TTL_MS = 10 * 60 * 1000; // 10 minutes
+      const now = Date.now();
+      const roleCheckedAt =
+        typeof token.roleCheckedAt === "number" ? token.roleCheckedAt : 0;
+
       if (user) {
         token.id = user.id;
         token.role = (user as { role?: UserRole }).role;
-      } else if (token.id) {
+        token.roleCheckedAt = now;
+      } else if (
+        token.id &&
+        (trigger === "update" ||
+          !roleCheckedAt ||
+          now - roleCheckedAt > ROLE_REFRESH_TTL_MS)
+      ) {
         const dbUser = await prisma.user.findUnique({
           where: { id: token.id as string },
           select: { role: true, status: true },
@@ -83,6 +95,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return null;
         }
         token.role = dbUser.role;
+        token.roleCheckedAt = now;
       }
       return token;
     },

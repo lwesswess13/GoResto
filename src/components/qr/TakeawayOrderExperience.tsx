@@ -106,8 +106,7 @@ export function TakeawayOrderExperience({
     notes: string
   ) => {
     const signature = `${dish.id}:${variantId ?? "none"}:${modifierOptionIds
-      .slice()
-      .sort()
+      .toSorted()
       .join(",")}:${notes.trim()}`;
 
     setCart((prev) => {

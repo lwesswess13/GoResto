@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { requireTenantAccess } from "@/lib/rbac";
-import { writeFile, mkdir } from "fs/promises";
-import path from "path";
 import crypto from "crypto";
+import { uploadPublicImage } from "@/lib/supabase-storage";
 import {
   parseMenuTextToStructuredCategories,
   TranscribedMenuPayloadSchema,
   type TranscribedMenuCategory,
 } from "@/modules/pro/menu-transcription";
+
+export const maxDuration = 60;
 
 function detectImageMagicBytes(buffer: Buffer): { mime: string; ext: string } | null {
   if (buffer.length < 12) return null;
@@ -218,15 +219,22 @@ export async function POST(req: NextRequest) {
       }
       verifiedMime = verified.mime;
 
-      const uploadDir = path.join(process.cwd(), "public", "uploads", "menus");
-      await mkdir(uploadDir, { recursive: true });
-      const filename = `menu-${crypto.randomBytes(8).toString("hex")}${verified.ext}`;
-      await writeFile(path.join(uploadDir, filename), imageBuffer);
-      imageUrl = `/uploads/menus/${filename}`;
+      const filename = `menus/menu-${crypto.randomBytes(8).toString("hex")}${verified.ext}`;
+      imageUrl = await uploadPublicImage({
+        objectPath: filename,
+        buffer: imageBuffer,
+        contentType: verified.mime,
+      });
     }
 
-    // 1. Si texte brut fourni, on le parse directement
+    // 1. Si texte brut fourni, on le parse directement (avec plafond anti-DoS)
     if (typeof rawText === "string" && rawText.trim().length > 0) {
+      if (rawText.length > 50_000) {
+        return NextResponse.json(
+          { error: "Le texte du menu dépasse la limite maximale de 50 000 caractères." },
+          { status: 400 }
+        );
+      }
       const parsedCategories = parseMenuTextToStructuredCategories(rawText);
       return NextResponse.json({
         success: true,

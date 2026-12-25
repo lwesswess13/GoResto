@@ -1,6 +1,13 @@
+import type { Metadata } from "next";
 import { auth } from "@/lib/auth";
 import { Sparkles } from "lucide-react";
 import { ClubDzExperience } from "@/components/gamification/ClubDzExperience";
+
+export const metadata: Metadata = {
+  title: "Découvrir — Club DZ & Listes Gourmandes",
+  description:
+    "Explorez les sélections de restaurants d'Alger, le Passeport Gourmand et les tables secrètes du Club DZ.",
+};
 
 export const dynamic = "force-dynamic";
 

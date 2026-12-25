@@ -26,12 +26,12 @@ export default async function ProHoursPage() {
 
   if (!membership) {
     return (
-      <div className="p-8 text-center max-w-lg mx-auto bg-white border border-[#E5E7EB] rounded-2xl shadow-xs mt-12">
+      <div className="p-8 text-center max-w-lg mx-auto bg-card border border-border rounded-2xl shadow-xs mt-12">
         <AlertCircle className="h-10 w-10 text-[#D94E28] mx-auto mb-3" />
-        <h2 className="text-xl font-bold text-[#242424] mb-2">
+        <h2 className="text-xl font-bold text-foreground mb-2">
           Aucun établissement rattaché
         </h2>
-        <p className="text-sm text-[#777777]">
+        <p className="text-sm text-muted-foreground">
           Votre compte n&apos;est lié à aucun restaurant actif.
         </p>
       </div>

@@ -3,7 +3,7 @@
 import prisma from "@/lib/prisma";
 import { requireTenantAccess } from "@/lib/rbac";
 import { PaymentMethod } from "@prisma/client";
-import { startOfDay, endOfDay } from "date-fns";
+import { getAlgiersDayBounds } from "@/lib/algiers-time";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { emitRealtimeEvent } from "@/lib/realtime";
@@ -246,8 +246,7 @@ export async function generateZReport(
     const ctx = await requireTenantAccess(restaurantId, "view_finances");
 
     const now = new Date();
-    const todayStart = startOfDay(now);
-    const todayEnd = endOfDay(now);
+    const { dayStart: todayStart, dayEnd: todayEnd } = getAlgiersDayBounds(now);
 
     const zReport = await prisma.$transaction(async (tx) => {
       const existingZ = await tx.dailyCashRegister.findUnique({
@@ -270,12 +269,21 @@ export async function generateZReport(
         where: {
           restaurantId,
           status: "PAID",
-          updatedAt: { gte: todayStart, lte: todayEnd },
+          OR: [
+            { paidAt: { gte: todayStart, lte: todayEnd } },
+            { paidAt: null, updatedAt: { gte: todayStart, lte: todayEnd } },
+          ],
         },
         include: {
           payments: { where: { status: "COMPLETED" } },
+          reservation: { select: { covers: true } },
         },
       });
+
+      const totalCoversCount = paidOrders.reduce(
+        (sum, ord) => sum + (ord.reservation?.covers ?? 1),
+        0
+      );
 
       let totalCashDZD = 0;
       let totalCibDZD = 0;
@@ -350,7 +358,7 @@ export async function generateZReport(
           countedCashDZD: countedCashDZD ?? null,
           cashVarianceDZD,
           totalOrdersCount: paidOrders.length,
-          totalCoversCount: paidOrders.length * 2,
+          totalCoversCount,
           closedAt: now,
           closedByUserId: ctx.userId,
         },

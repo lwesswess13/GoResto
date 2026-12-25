@@ -48,13 +48,16 @@ export function CustomerCrmDrawer({
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError(null);
-    getTableGuestCrmAction({
-      restaurantId,
-      phone: guestPhone,
-      guestName,
-    }).then((res) => {
+    const loadCrm = async () => {
+      await Promise.resolve();
+      if (!active) return;
+      setLoading(true);
+      setError(null);
+      const res = await getTableGuestCrmAction({
+        restaurantId,
+        phone: guestPhone,
+        guestName,
+      });
       if (!active) return;
       if (res.success && res.data) {
         setCrm(res.data);
@@ -64,7 +67,8 @@ export function CustomerCrmDrawer({
         setError(res.error ?? "Impossible de charger la fiche CRM.");
       }
       setLoading(false);
-    });
+    };
+    void loadCrm();
     return () => {
       active = false;
     };

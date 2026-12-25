@@ -45,12 +45,7 @@ export function useOfflineSync(
 
   const retryAttemptRef = useRef(0);
   const syncingRef = useRef(false);
-
-  const refreshCount = useCallback(async () => {
-    if (!restaurantId) return;
-    const rows = await getPendingOfflineMutations(restaurantId);
-    setPendingCount(rows.length);
-  }, [restaurantId]);
+  const syncNowRef = useRef<() => Promise<void>>(async () => {});
 
   const syncNow = useCallback(async () => {
     if (
@@ -95,16 +90,25 @@ export function useOfflineSync(
       retryAttemptRef.current = attempt;
       const delayMs = Math.min(30_000, 1000 * Math.pow(2, attempt - 1));
       setTimeout(() => {
-        syncNow();
+        void syncNowRef.current();
       }, delayMs);
     }
   }, [restaurantId, onSynced]);
 
   useEffect(() => {
-    refreshCount();
+    syncNowRef.current = syncNow;
+  }, [syncNow]);
+
+  useEffect(() => {
+    let active = true;
+    if (restaurantId) {
+      void getPendingOfflineMutations(restaurantId).then((rows) => {
+        if (active) setPendingCount(rows.length);
+      });
+    }
     const handleOnline = () => {
       setIsOnline(true);
-      syncNow();
+      void syncNow();
     };
     const handleOffline = () => {
       setIsOnline(false);
@@ -113,10 +117,11 @@ export function useOfflineSync(
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
     return () => {
+      active = false;
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
     };
-  }, [refreshCount, syncNow]);
+  }, [restaurantId, syncNow]);
 
   return {
     isOnline,

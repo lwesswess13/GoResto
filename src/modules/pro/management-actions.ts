@@ -121,13 +121,22 @@ export async function addMenuItemWithPhoto(
       return { success: false, error: "Catégorie introuvable pour cet établissement." };
     }
 
+    const trimmedImageUrl = imageUrl?.trim();
+    const safeImageUrl =
+      trimmedImageUrl &&
+      (trimmedImageUrl.startsWith("/uploads/") ||
+        trimmedImageUrl.startsWith("https://") ||
+        trimmedImageUrl.startsWith("http://"))
+        ? trimmedImageUrl
+        : null;
+
     await prisma.menuItem.create({
       data: {
         categoryId,
         nameFr: nameFr.trim(),
         priceDZD: Math.max(0, Math.round(priceDZD)),
         description: description || null,
-        imageUrl: imageUrl || null,
+        imageUrl: safeImageUrl,
         isAvailable: true,
       },
     });

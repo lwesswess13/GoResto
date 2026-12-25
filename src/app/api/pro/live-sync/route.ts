@@ -1,15 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { requireTenantAccess } from "@/lib/rbac";
 import prisma from "@/lib/prisma";
 
+const LiveSyncQuerySchema = z.object({
+  restaurantId: z.string().uuid("restaurantId invalide"),
+  since: z.string().max(64).optional(),
+});
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const restaurantId = searchParams.get("restaurantId");
-  const lastSyncStr = searchParams.get("since");
+  const parsed = LiveSyncQuerySchema.safeParse({
+    restaurantId: searchParams.get("restaurantId") ?? "",
+    since: searchParams.get("since") ?? undefined,
+  });
 
-  if (!restaurantId) {
-    return NextResponse.json({ error: "Missing restaurantId" }, { status: 400 });
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? "Paramètres invalides" },
+      { status: 400 }
+    );
   }
+
+  const { restaurantId, since: lastSyncStr } = parsed.data;
 
   try {
     await requireTenantAccess(restaurantId);
@@ -27,6 +40,8 @@ export async function GET(req: NextRequest) {
       restaurantId,
       createdAt: { gt: sinceDate },
     },
+    take: 50,
+    orderBy: { createdAt: "desc" },
     select: {
       id: true,
       referenceNumber: true,

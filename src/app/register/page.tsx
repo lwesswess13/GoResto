@@ -88,6 +88,7 @@ export default function RegisterPage() {
               name="password"
               required
               minLength={6}
+              autoComplete="new-password"
               placeholder="6 caractères minimum"
               className="w-full px-3 py-2.5 border border-[var(--border)] rounded-xl bg-[var(--input-bg)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[#D94E28] transition-colors"
             />

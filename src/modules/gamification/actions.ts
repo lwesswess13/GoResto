@@ -6,6 +6,7 @@ import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { sanitizeText, generateGuestAccessToken } from "@/lib/security-guards";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { ReservationStatus } from "@prisma/client";
 
 function generateRefCode(prefix = "GR"): string {
@@ -472,8 +473,19 @@ export async function createCuratedListAction(
 }
 
 export async function likeCuratedListAction(listId: string) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { success: false as const, error: "Connectez-vous pour aimer une liste." };
+  }
   if (!z.string().uuid().safeParse(listId).success) {
     return { success: false as const, error: "ID invalide." };
+  }
+  const rl = checkRateLimit(`like-list:${session.user.id}:${listId}`, {
+    limit: 1,
+    windowMs: 60 * 60 * 1000,
+  });
+  if (!rl.allowed) {
+    return { success: false as const, error: "Vous avez déjà aimé cette liste récemment." };
   }
   const updated = await prisma.curatedList.update({
     where: { id: listId },
@@ -494,8 +506,8 @@ export async function duplicateCuratedListAction(listId: string) {
     where: { id: listId },
     include: { items: true },
   });
-  if (!source) {
-    return { success: false as const, error: "Liste introuvable." };
+  if (!source || (!source.isPublic && source.userId !== session.user.id)) {
+    return { success: false as const, error: "Liste introuvable ou privée." };
   }
 
   await prisma.curatedList.create({

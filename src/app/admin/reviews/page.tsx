@@ -62,14 +62,14 @@ async function AdminReviewsContent({ searchParams }: AdminReviewsContentProps) {
     <div className="space-y-6">
       <AdminReviewFilterClient currentStatus={statusFilter} />
 
-      <div className="bg-white border border-[#E5E7EB] rounded-2xl shadow-xs overflow-hidden">
+      <div className="bg-card border border-border rounded-2xl shadow-xs overflow-hidden">
         {reviews.length === 0 ? (
-          <div className="p-12 text-center text-[#777777] space-y-2">
-            <AlertCircle className="h-8 w-8 text-[#777777] mx-auto opacity-40" />
+          <div className="p-12 text-center text-muted-foreground space-y-2">
+            <AlertCircle className="h-8 w-8 text-muted-foreground mx-auto opacity-40" />
             <p className="text-sm font-medium">Aucun avis pour ce critère de recherche.</p>
           </div>
         ) : (
-          <div className="divide-y divide-[#E5E7EB]">
+          <div className="divide-y divide-border">
             {reviews.map((rev) => {
               const reviewDate = format(new Date(rev.createdAt), "dd MMMM yyyy", {
                 locale: fr,

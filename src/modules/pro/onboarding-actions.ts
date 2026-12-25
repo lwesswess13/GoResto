@@ -67,7 +67,16 @@ export async function completeOnboardingAction(
     const photoUrlsJson = formData.get("photoUrls") as string;
     let photoUrls: string[] = [];
     try {
-      photoUrls = JSON.parse(photoUrlsJson || "[]");
+      const rawUrls: unknown = JSON.parse(photoUrlsJson || "[]");
+      if (Array.isArray(rawUrls)) {
+        photoUrls = rawUrls.filter(
+          (u): u is string =>
+            typeof u === "string" &&
+            (u.startsWith("/uploads/") ||
+              u.startsWith("https://") ||
+              u.startsWith("http://"))
+        );
+      }
     } catch {
       photoUrls = [];
     }

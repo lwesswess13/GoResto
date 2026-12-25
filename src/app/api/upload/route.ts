@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { writeFile, mkdir } from "fs/promises";
-import path from "path";
 import crypto from "crypto";
 import { auth } from "@/lib/auth";
 import { checkRateLimit, buildRateLimitHeaders, RATE_LIMITS } from "@/lib/rate-limit";
-import { getRequestMeta } from "@/lib/security-guards";
+import { getRequestMeta, verifyKybUploadToken } from "@/lib/security-guards";
+import {
+  uploadPrivateKybDocument,
+  uploadPublicImage,
+} from "@/lib/supabase-storage";
 
 type VerifiedFileType = {
   mime: string;
@@ -65,12 +67,22 @@ export async function POST(req: NextRequest) {
 
     const session = await auth();
 
-    // Seul le dépôt de dossier partenaire (KYB) est autorisé avant création de compte
-    if (!session?.user?.id && !isKyb) {
-      return NextResponse.json(
-        { error: "Authentification requise pour téléverser un fichier." },
-        { status: 401 }
-      );
+    // Sans session, seul le dépôt KYB muni d'un jeton temporaire signé HMAC est autorisé
+    if (!session?.user?.id) {
+      if (!isKyb) {
+        return NextResponse.json(
+          { error: "Authentification requise pour téléverser un fichier." },
+          { status: 401 }
+        );
+      }
+
+      const kybToken = formData.get("kybToken");
+      if (typeof kybToken !== "string" || !verifyKybUploadToken(kybToken)) {
+        return NextResponse.json(
+          { error: "Jeton de téléversement KYB invalide ou expiré. Veuillez recharger la page." },
+          { status: 401 }
+        );
+      }
     }
 
     const file = formData.get("file");
@@ -87,11 +99,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Limite de taille : 10 Mo max
+    // Limite de taille : 10 Mo max, fichier non vide
     const MAX_SIZE = 10 * 1024 * 1024;
-    if (file.size > MAX_SIZE) {
+    if (file.size <= 0 || file.size > MAX_SIZE) {
       return NextResponse.json(
-        { error: "Le fichier dépasse la taille maximale autorisée (10 Mo)." },
+        { error: "La taille du fichier doit être comprise entre 1 octet et 10 Mo." },
         { status: 400 }
       );
     }
@@ -107,20 +119,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Stockage privé hors public/ pour les documents KYB ; public/uploads pour les médias publics
-    const uploadDir = isKyb
-      ? path.join(process.cwd(), "storage", "kyb")
-      : path.join(process.cwd(), "public", "uploads");
-    await mkdir(uploadDir, { recursive: true });
-
     const filename = `${crypto.randomUUID()}${verified.ext}`;
-    const filePath = path.join(uploadDir, filename);
-
-    await writeFile(filePath, buffer);
 
     const fileUrl = isKyb
-      ? `/api/admin/kyb/${filename}`
-      : `/uploads/${filename}`;
+      ? await uploadPrivateKybDocument({
+          filename,
+          buffer,
+          contentType: verified.mime,
+        })
+      : await uploadPublicImage({
+          objectPath: filename,
+          buffer,
+          contentType: verified.mime,
+        });
+
     return NextResponse.json({ success: true, url: fileUrl });
   } catch (error) {
     console.error("Erreur upload fichier:", error);

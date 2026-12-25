@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { ReservationStatus } from "@prisma/client";
+import { buildAlgiersDateTime, getAlgiersDayBounds } from "@/lib/algiers-time";
 import { ACTIVE_OCCUPYING_STATUSES } from "./reservation-state-machine";
 import { timeToMinutes } from "@/modules/reservations/availability";
 
@@ -62,10 +63,7 @@ function minutesToHHmm(totalMinutes: number): string {
 }
 
 export function buildSlotDateTime(date: Date, timeHHmm: string): Date {
-  const [h, m] = timeHHmm.split(":").map(Number);
-  const dt = new Date(date);
-  dt.setHours(h || 0, m || 0, 0, 0);
-  return dt;
+  return buildAlgiersDateTime(date, timeHHmm);
 }
 
 /**
@@ -297,10 +295,7 @@ export async function getAvailableSlots(
   partySize: number,
   options?: { onlineOnly?: boolean; now?: Date }
 ): Promise<AvailableSlotResult[]> {
-  const dayStart = new Date(date);
-  dayStart.setHours(0, 0, 0, 0);
-  const dayEnd = new Date(date);
-  dayEnd.setHours(23, 59, 59, 999);
+  const { dayStart, dayEnd, dayOfWeek } = getAlgiersDayBounds(date);
 
   const [restaurant, rules, tables, reservations] = await Promise.all([
     prisma.restaurant.findUnique({
@@ -311,11 +306,11 @@ export async function getAvailableSlots(
         defaultCapacity: true,
         avgMealMinutes: true,
         minNoticeMinutes: true,
-        hours: { where: { dayOfWeek: date.getDay() } },
+        hours: { where: { dayOfWeek } },
       },
     }),
     prisma.serviceSlotRule.findMany({
-      where: { restaurantId, dayOfWeek: date.getDay() },
+      where: { restaurantId, dayOfWeek },
     }),
     prisma.diningTable.findMany({
       where: { restaurantId, isActive: true },

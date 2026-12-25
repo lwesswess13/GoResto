@@ -1,6 +1,13 @@
+import type { Metadata } from "next";
 import { Mail, Phone, MapPin } from "lucide-react";
 import { ReportModalButton } from "@/components/shared/ReportModalButton";
 import { ContactFormClient } from "@/components/shared/ContactFormClient";
+
+export const metadata: Metadata = {
+  title: "Contact & Assistance",
+  description:
+    "Contactez l'équipe GoResto à Alger pour toute question sur une réservation ou un partenariat.",
+};
 
 export default function ContactPage() {
   return (

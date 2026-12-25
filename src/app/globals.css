@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light dark;
   --primary: #D94E28;
   --primary-hover: #B83D1B;
   --olive: #2C4A3E;
@@ -52,6 +53,11 @@
     --border: #2A2A27;
     --input-bg: #1E1E1C;
   }
+}
+
+html,
+body {
+  overflow-x: clip;
 }
 
 body {

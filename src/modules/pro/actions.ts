@@ -33,11 +33,12 @@ export async function updateReservationStatus(
 
   if (!reservation) return { success: false, error: "Réservation introuvable" };
 
-  // Vérifier appartenance de l'employé/gérant
-  const member = await prisma.restaurantMember.findFirst({
-    where: { restaurantId: reservation.restaurantId, userId: session.user.id },
-  });
-  if (!member) return { success: false, error: "Accès refusé" };
+  // Vérifier appartenance et permission de gestion des tables
+  try {
+    await requireTenantAccess(reservation.restaurantId, "manage_tables");
+  } catch {
+    return { success: false, error: "Accès refusé" };
+  }
 
   if (
     newStatus === "COMPLETED" &&

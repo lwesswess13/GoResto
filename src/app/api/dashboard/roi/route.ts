@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { requireTenantAccess } from "@/lib/rbac";
@@ -20,8 +21,24 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url);
-    const period = searchParams.get("period") || "30d";
-    let restaurantId = searchParams.get("restaurantId");
+    const querySchema = z.object({
+      period: z
+        .enum(["7d", "30d", "current_month", "last_month"])
+        .default("30d"),
+      restaurantId: z.string().uuid("restaurantId invalide").optional(),
+    });
+    const parsedQuery = querySchema.safeParse({
+      period: searchParams.get("period") ?? undefined,
+      restaurantId: searchParams.get("restaurantId") ?? undefined,
+    });
+    if (!parsedQuery.success) {
+      return NextResponse.json(
+        { error: parsedQuery.error.issues[0]?.message ?? "Paramètres invalides" },
+        { status: 400 }
+      );
+    }
+    const period = parsedQuery.data.period;
+    let restaurantId: string | null = parsedQuery.data.restaurantId ?? null;
 
     if (!restaurantId) {
       const membership = await prisma.restaurantMember.findFirst({
