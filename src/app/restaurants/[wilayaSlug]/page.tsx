@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import prisma from "@/lib/prisma";
@@ -7,6 +8,17 @@ interface CityRestaurantsPageProps {
   params: Promise<{
     wilayaSlug: string;
   }>;
+}
+
+export async function generateMetadata({
+  params,
+}: CityRestaurantsPageProps): Promise<Metadata> {
+  const { wilayaSlug } = await params;
+  const label = wilayaSlug.charAt(0).toUpperCase() + wilayaSlug.slice(1).toLowerCase();
+  return {
+    title: `Meilleurs restaurants à ${label} — Réserver en ligne`,
+    description: `Découvrez et réservez les meilleurs restaurants à ${label} sur GoResto Algérie : disponibilités en direct et menus en DA.`,
+  };
 }
 
 export default async function CityRestaurantsPage({

@@ -16,7 +16,7 @@ export type MenuActionResult = {
   error?: string;
 };
 
-async function verifyRestaurantMenuAccess(restaurantId: string, _userId?: string, _userRole?: string) {
+async function verifyRestaurantMenuAccess(restaurantId: string) {
   try {
     await requireTenantAccess(restaurantId, "manage_menu");
   } catch {
@@ -293,11 +293,7 @@ export async function createMenuCategory(input: {
       return { success: false, error: "Le nom de la catégorie est requis." };
     }
 
-    const access = await verifyRestaurantMenuAccess(
-      input.restaurantId,
-      session.user.id,
-      session.user.role
-    );
+    const access = await verifyRestaurantMenuAccess(input.restaurantId);
     if (!access.ok) {
       return { success: false, error: access.error };
     }
@@ -449,11 +445,7 @@ export async function importTranscribedMenuAction(input: {
       };
     }
 
-    const access = await verifyRestaurantMenuAccess(
-      input.restaurantId,
-      session.user.id,
-      session.user.role
-    );
+    const access = await verifyRestaurantMenuAccess(input.restaurantId);
     if (!access.ok) {
       return { success: false, error: access.error };
     }

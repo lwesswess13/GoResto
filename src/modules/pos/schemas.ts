@@ -72,7 +72,7 @@ export const CreatePosOrderSchema = z.object({
   deliveryPhone: z.string().max(30).optional().nullable(),
   note: z.string().max(500).optional().nullable(),
   taxRateBps: z.number().int().min(0).max(3000).default(0),
-  discountDZD: z.number().int().min(0).default(0),
+  discountDZD: z.number().int().min(0).max(10_000_000).default(0),
   clientMutationId: z.string().max(120).optional(),
   items: z.array(OrderItemInputSchema).default([]),
 });
@@ -80,15 +80,17 @@ export const CreatePosOrderSchema = z.object({
 export const AddItemsToOrderSchema = z.object({
   orderId: z.string().uuid(),
   items: z.array(OrderItemInputSchema).min(1),
-  discountDZD: z.number().int().min(0).optional(),
-  tipDZD: z.number().int().min(0).optional(),
+  discountDZD: z.number().int().min(0).max(10_000_000).optional(),
+  tipDZD: z.number().int().min(0).max(10_000_000).optional(),
   clientMutationId: z.string().max(120).optional(),
 });
 
 export const RegisterOrderPaymentSchema = z.object({
   orderId: z.string().uuid(),
-  amountDZD: z.number().int().positive(),
-  tipDZD: z.number().int().min(0).default(0),
+  amountDZD: z.number().int().positive().max(10_000_000),
+  tipDZD: z.number().int().min(0).max(10_000_000).default(0),
+  cashReceivedDZD: z.number().int().min(0).max(10_000_000).optional(),
+  changeGivenDZD: z.number().int().min(0).max(10_000_000).optional(),
   method: PaymentMethodSchema,
   clientMutationId: z.string().max(120).optional(),
 });

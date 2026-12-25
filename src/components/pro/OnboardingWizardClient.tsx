@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { completeOnboardingAction } from "@/modules/pro/onboarding-actions";
 import {
   Clock,
@@ -30,6 +31,7 @@ interface OnboardingWizardClientProps {
 }
 
 export function OnboardingWizardClient({ restaurant }: OnboardingWizardClientProps) {
+  const router = useRouter();
   const [step, setStep] = useState(1);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -125,7 +127,8 @@ export function OnboardingWizardClient({ restaurant }: OnboardingWizardClientPro
     startTransition(async () => {
       const res = await completeOnboardingAction(restaurant.id, formData);
       if (res.success) {
-        window.location.href = "/pro";
+        router.push("/pro");
+        router.refresh();
       } else {
         setError(res.error || "Erreur lors de la mise en ligne.");
       }

@@ -4,7 +4,30 @@ import prisma from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { requireTenantAccess } from "@/lib/rbac";
 import { emitRealtimeEvent } from "@/lib/realtime";
+import { z } from "zod";
 import { revalidatePath } from "next/cache";
+
+const UpdateRestaurantSettingsSchema = z.object({
+  restaurantId: z.string().uuid("ID restaurant invalide."),
+  name: z.string().trim().min(2, "Nom trop court.").max(120),
+  phone: z.string().trim().min(8, "Téléphone invalide.").max(25),
+  email: z
+    .string()
+    .trim()
+    .max(120)
+    .refine((v) => v === "" || z.string().email().safeParse(v).success, "Email invalide."),
+  address: z.string().trim().min(3, "Adresse requise.").max(300),
+  defaultCapacity: z.coerce.number().int().min(5, "Capacité min 5.").max(1000, "Capacité max 1000."),
+  minNoticeMinutes: z.coerce.number().int().min(0).max(10080),
+  avgMealMinutes: z.coerce.number().int().min(15).max(360),
+  isAutoConfirm: z.boolean(),
+  requirePaymentType: z.boolean(),
+  kdsWarnMinutes: z.coerce.number().int().min(1).max(120),
+  kdsUrgentMinutes: z.coerce.number().int().min(2).max(180),
+  hasClickAndCollect: z.boolean(),
+  defaultPrepTimeMinutes: z.coerce.number().int().min(5).max(180),
+  requirePickupConfirmation: z.boolean(),
+});
 
 export type SettingsResult = {
   success: boolean;
@@ -52,26 +75,38 @@ export async function updateRestaurantSettings(
       };
     }
 
-    const warnMin = Math.max(1, Math.min(120, Number(formData.kdsWarnMinutes) || 10));
-    const urgentMin = Math.max(warnMin + 1, Math.min(180, Number(formData.kdsUrgentMinutes) || 18));
+    const parsed = UpdateRestaurantSettingsSchema.safeParse({
+      restaurantId,
+      ...formData,
+    });
+    if (!parsed.success) {
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message ?? "Paramètres invalides.",
+      };
+    }
+
+    const v = parsed.data;
+    const warnMin = v.kdsWarnMinutes;
+    const urgentMin = Math.max(warnMin + 1, Math.min(180, v.kdsUrgentMinutes));
 
     await prisma.restaurant.update({
-      where: { id: restaurantId },
+      where: { id: v.restaurantId },
       data: {
-        name: formData.name.trim(),
-        phone: formData.phone.trim(),
-        email: formData.email.trim() || null,
-        address: formData.address.trim(),
-        defaultCapacity: Number(formData.defaultCapacity),
-        minNoticeMinutes: Number(formData.minNoticeMinutes),
-        avgMealMinutes: Number(formData.avgMealMinutes),
-        isAutoConfirm: formData.isAutoConfirm,
-        requirePaymentType: Boolean(formData.requirePaymentType),
+        name: v.name,
+        phone: v.phone,
+        email: v.email || null,
+        address: v.address,
+        defaultCapacity: v.defaultCapacity,
+        minNoticeMinutes: v.minNoticeMinutes,
+        avgMealMinutes: v.avgMealMinutes,
+        isAutoConfirm: v.isAutoConfirm,
+        requirePaymentType: v.requirePaymentType,
         kdsWarnMinutes: warnMin,
         kdsUrgentMinutes: urgentMin,
-        hasClickAndCollect: Boolean(formData.hasClickAndCollect),
-        defaultPrepTimeMinutes: Math.max(5, Math.min(180, Number(formData.defaultPrepTimeMinutes) || 20)),
-        requirePickupConfirmation: Boolean(formData.requirePickupConfirmation),
+        hasClickAndCollect: v.hasClickAndCollect,
+        defaultPrepTimeMinutes: v.defaultPrepTimeMinutes,
+        requirePickupConfirmation: v.requirePickupConfirmation,
       },
     });
 

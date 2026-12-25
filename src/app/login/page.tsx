@@ -1,9 +1,15 @@
+import type { Metadata } from "next";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/shared/LoginForm";
 import Link from "next/link";
 import { GoRestoLogo } from "@/components/brand/GoRestoLogo";
+
+export const metadata: Metadata = {
+  title: "Connexion",
+  description: "Connectez-vous à votre espace client ou professionnel GoResto Algérie.",
+};
 
 interface LoginPageProps {
   searchParams: Promise<{

@@ -18,8 +18,8 @@ const ItemPaymentSchema = z.object({
 const RecordPaymentAtomicSchema = z.object({
   restaurantId: z.string().uuid(),
   orderId: z.string().uuid(),
-  amountDZD: z.number().int().positive(),
-  tipDZD: z.number().int().min(0).default(0),
+  amountDZD: z.number().int().positive().max(10_000_000),
+  tipDZD: z.number().int().min(0).max(10_000_000).default(0),
   method: z.enum([
     "CASH",
     "CIB",
@@ -30,7 +30,7 @@ const RecordPaymentAtomicSchema = z.object({
     "LOYALTY_POINTS",
     "OTHER",
   ]),
-  cashReceivedDZD: z.number().int().min(0).optional(),
+  cashReceivedDZD: z.number().int().min(0).max(10_000_000).optional(),
   itemPayments: z.array(ItemPaymentSchema).optional(),
   reference: z.string().max(100).optional(),
   clientMutationId: z.string().min(8).max(100).optional(),
@@ -38,7 +38,7 @@ const RecordPaymentAtomicSchema = z.object({
 
 const GenerateZReportSchema = z.object({
   restaurantId: z.string().uuid(),
-  countedCashDZD: z.number().int().min(0).optional(),
+  countedCashDZD: z.number().int().min(0).max(10_000_000).optional(),
 });
 
 export async function recordPaymentAtomic(

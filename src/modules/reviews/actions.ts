@@ -76,7 +76,7 @@ export async function submitPostMealReview(
       };
     }
 
-    const cleanComment = data.comment?.trim() || "";
+    const cleanComment = (data.comment?.trim() || "").slice(0, 2000);
     if (cleanComment.length < 10) {
       return {
         success: false,
@@ -97,11 +97,19 @@ export async function submitPostMealReview(
           );
 
     const cleanTags = Array.isArray(data.tags)
-      ? data.tags.map((t) => t.trim()).filter(Boolean).slice(0, 6)
+      ? data.tags.map((t) => t.trim().slice(0, 40)).filter(Boolean).slice(0, 6)
       : [];
 
     const cleanPhotos = Array.isArray(data.photos)
-      ? data.photos.map((p) => p.trim()).filter(Boolean).slice(0, 5)
+      ? data.photos
+          .map((p) => p.trim())
+          .filter(
+            (p) =>
+              p.startsWith("/uploads/") ||
+              p.startsWith("https://") ||
+              p.startsWith("http://")
+          )
+          .slice(0, 5)
       : [];
 
     const result = await prisma.$transaction(async (tx) => {

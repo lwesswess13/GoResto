@@ -881,6 +881,14 @@ export async function registerOrderPayment(
       orderId,
       amountDZD: Math.round(amountDZD),
       tipDZD: options?.tipDZD ?? 0,
+      cashReceivedDZD:
+        options?.cashReceivedDZD !== undefined
+          ? Math.round(options.cashReceivedDZD)
+          : undefined,
+      changeGivenDZD:
+        options?.changeGivenDZD !== undefined
+          ? Math.round(options.changeGivenDZD)
+          : undefined,
       method,
       clientMutationId: options?.clientMutationId,
     });
@@ -952,8 +960,8 @@ export async function registerOrderPayment(
           orderId,
           amountDZD: parsed.data.amountDZD,
           tipDZD: parsed.data.tipDZD,
-          cashReceivedDZD: options?.cashReceivedDZD ?? null,
-          changeGivenDZD: options?.changeGivenDZD ?? null,
+          cashReceivedDZD: parsed.data.cashReceivedDZD ?? null,
+          changeGivenDZD: parsed.data.changeGivenDZD ?? null,
           method: parsed.data.method,
           status: "COMPLETED",
           reference: `PAY-${Date.now().toString().slice(-6)}`,
